@@ -206,7 +206,7 @@ impl Launcher {
                         cx.notify();
                     })),
             )
-            .child(self.field(Field::AccentHex, "#6b4bff", 96., cx).ml(px(4.)));
+            .child(self.field(Field::AccentHex, "#f2b134", 96., cx).ml(px(4.)));
         let wide = self.window_width >= crate::glass_home::WIDE;
         let control = div()
             .flex()

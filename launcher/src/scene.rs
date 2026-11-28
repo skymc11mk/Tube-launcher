@@ -27,8 +27,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const SKY: [u32; 15] = [
-    0x0a0919, 0x0f0c28, 0x151136, 0x1d1444, 0x281850, 0x361b5b, 0x481e66, 0x5d236e, 0x752873,
-    0x902f76, 0xab3a75, 0xc64a71, 0xde5f6a, 0xef7c63, 0xf89d62,
+    0x050403, 0x0a0605, 0x120907, 0x1c0b08, 0x2a0f09, 0x3d1409, 0x57190b, 0x7a200c, 0x9c2a0c,
+    0xbf3a0e, 0xd9540f, 0xec7314, 0xf59a1c, 0xf9bb34, 0xfcd75a,
 ];
 const SKY_STEPS: usize = SKY.len() - 4;
 /// The sky gradient's stop positions, `(i / SKY_STEPS)^(1 / 2.3)`: `sky_rgb` runs once per
@@ -37,16 +37,16 @@ static SKY_STOPS: std::sync::LazyLock<[f64; SKY_STEPS + 1]> = std::sync::LazyLoc
     std::array::from_fn(|i| (i as f64 / SKY_STEPS as f64).powf(1. / 2.3))
 });
 const SUN: [u32; 7] = [
-    0xfff5d2, 0xffe4a0, 0xffca78, 0xffac5f, 0xff8c58, 0xfb6c62, 0xee5277,
+    0xfffbe6, 0xfff0b8, 0xffe08a, 0xffcb5c, 0xffb02e, 0xf58a1a, 0xdc5a14,
 ];
-const HALO: u32 = 0xff8d6a;
-const FOG: u32 = 0xe0697c;
-const RIM: u32 = 0xffb27c;
-const CLOUD_HIGH: u32 = 0x5f2c7c;
-const CLOUD_LOW: u32 = 0xc95985;
-const CLOUD_TOP: u32 = 0xf3a6bd;
-const FIREFLY: u32 = 0xffd98c;
-const STAR_COOL: u32 = 0xd2c8ff;
+const HALO: u32 = 0xffb347;
+const FOG: u32 = 0xb8451a;
+const RIM: u32 = 0xffd27a;
+const CLOUD_HIGH: u32 = 0x2a0f0b;
+const CLOUD_LOW: u32 = 0x7a2a12;
+const CLOUD_TOP: u32 = 0xe89a4a;
+const FIREFLY: u32 = 0xffc24d;
+const STAR_COOL: u32 = 0xffe2b0;
 const STAR_WARM: u32 = 0xfff3e4;
 const MARGIN: i32 = 20;
 /// The mockup's sun: right of centre, a little bigger and higher (`wideSun`), on wide windows.

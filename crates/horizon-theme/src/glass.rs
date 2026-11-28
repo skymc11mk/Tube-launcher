@@ -7,13 +7,13 @@
 //! player's own accent comes out as it does on the website.
 
 /// The mockup's defaults: accent, how much white the plates take, and their blur in px.
-pub const ACCENT: u32 = 0x6b4bff;
+pub const ACCENT: u32 = 0xf2b134;
 pub const TINT: f32 = 0.06;
 pub const BLUR: f32 = 24.;
 /// Behind the scene before it is drawn.
-pub const PAGE: u32 = 0x0a0919;
+pub const PAGE: u32 = 0x060403;
 /// The dark text on a light accent, and on the white buttons.
-pub const ON_LIGHT: u32 = 0x100a1f;
+pub const ON_LIGHT: u32 = 0x1a1204;
 /// A running game or server, and a ready instance.
 pub const LIVE: u32 = 0x4ade80;
 /// Busy (pulsing) and partly-working states.
@@ -25,7 +25,7 @@ pub const DANGER_HOVER: u32 = 0xff6b6b;
 pub const DISCORD: u32 = 0x5865f2;
 pub const DISCORD_HOVER: u32 = 0x4752c4;
 /// The scrim under dialogs and the palette: this colour at 50 %.
-pub const SCRIM: u32 = 0x07050f;
+pub const SCRIM: u32 = 0x050302;
 
 /// Text families: Geist for everything, Bricolage for page, instance and dialog names.
 pub const FONT: &str = crate::FONT;
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn oklab_round_trips() {
-        for c in [0x000000, 0xffffff, 0x6b4bff, 0x14111d, 0x5865f2, 0xf89d62] {
+        for c in [0x000000, 0xffffff, 0xf2b134, 0x14111d, 0x5865f2, 0xf89d62] {
             assert!(close(from_oklab(oklab(c)), c), "{c:06x}");
         }
     }
