@@ -11,6 +11,8 @@ mod display_settings;
 mod tube_library;
 #[path = "tube_net.rs"]
 mod tube_net;
+#[path = "tube_bg.rs"]
+mod tube_bg;
 use crate::ha_launcher::game::Renderer;
 use std::sync::atomic::Ordering;
 use winit::{
@@ -307,6 +309,10 @@ pub(super) enum Action {
     LibNet,
     LibGet(usize),
     LibImport,
+    LibImportPack,
+    LibInstallPack(usize),
+    LibBgPick,
+    LibBgClear,
     SignOut,
     LoginLink,
     CloseLogin,
@@ -1161,6 +1167,11 @@ impl Launcher {
         let (w, h) = (ui.w, ui.h);
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
+        // The player's own background picture, under a dark veil so the text stays readable.
+        if let Some(bg) = tube_bg::current(&self.catalog.config.game_home(&self.home)) {
+            ui.image(&bg.key, bg.w, bg.h, &bg.rgba, 0.0, 0.0, w, h);
+            ui.rounded(0.0, 0.0, w, h, 0.0, color::hex(0x09060C, 190));
+        }
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
         // Tube Launcher: no logo here, just the name and the version.
@@ -1593,6 +1604,26 @@ impl Launcher {
                         } else {
                             my3_accent()
                         },
+                    );
+                }
+
+                // Background picture buttons (when the card is tall enough).
+                if card_h >= 200.0 && !is_launching {
+                    button(
+                        &mut ui,
+                        &mut self.targets,
+                        [hx, card_y + 104.0, 150.0, 28.0],
+                        "Set background",
+                        Action::LibBgPick,
+                        false,
+                    );
+                    button(
+                        &mut ui,
+                        &mut self.targets,
+                        [hx + 158.0, card_y + 104.0, 110.0, 28.0],
+                        "Remove",
+                        Action::LibBgClear,
+                        false,
                     );
                 }
 
@@ -2384,7 +2415,7 @@ impl Launcher {
             for (n, row) in st.rows.iter().enumerate().skip(first).take(fit) {
                 ui.rounded(content_x, y, content_w, row_h - 6.0, 12.0, my3_surface());
                 ui.border(content_x, y, content_w, row_h - 6.0, 12.0, my3_border());
-                let fitted = ui.fit_text(Face::Medium, 13.5, &row.label, content_w - 112.0);
+                let fitted = ui.fit_text(Face::Medium, 13.5, &row.label, content_w - 190.0);
                 ui.text(
                     Face::Medium,
                     13.5,
@@ -2401,6 +2432,16 @@ impl Launcher {
                     Action::LibToggle(n),
                     row.enabled,
                 );
+                if st.tab == 2 && row.label.to_ascii_lowercase().ends_with(".hpack") {
+                    button(
+                        ui,
+                        &mut self.targets,
+                        [content_x + content_w - 178.0, y + 2.0, 80.0, 26.0],
+                        "Install",
+                        Action::LibInstallPack(n),
+                        true,
+                    );
+                }
                 y += row_h;
                 drawn += 1;
             }
@@ -2408,7 +2449,7 @@ impl Launcher {
         let _ = drawn;
 
         // The note, just above the buttons.
-        let note = if browsing && !net.note.is_empty() {
+        let note = if (browsing || st.tab == 2) && !net.note.is_empty() {
             net.note.clone()
         } else if !st.note.is_empty() {
             st.note.clone()
@@ -2443,9 +2484,9 @@ impl Launcher {
             ]
         } else {
             vec![
-                ("Horizon", Action::LibBrowse(2), true),
+                ("Import", Action::LibImportPack, true),
+                ("Horizon", Action::LibBrowse(2), false),
                 ("Modrinth", Action::LibBrowse(3), false),
-                ("Files", Action::GameFiles, false),
                 ("Prev", Action::LibPage(false), false),
                 ("Next", Action::LibPage(true), false),
             ]
@@ -6343,6 +6384,37 @@ impl Launcher {
                 } else {
                     tube_library::turn_page(forward);
                 }
+            }
+            Some(Action::LibImportPack) => {
+                let dir = self.catalog.config.game_home(&self.home).join("modpacks");
+                let _ = std::fs::create_dir_all(&dir);
+                if let Err(e) = crate::ha_launcher::documents::begin_into_dir(dir) {
+                    tube_library::say(&e);
+                }
+            }
+            Some(Action::LibInstallPack(i)) => {
+                let game = self.catalog.config.game_home(&self.home);
+                let st = tube_library::snapshot(&game);
+                match st.rows.get(i) {
+                    Some(row) if row.label.to_ascii_lowercase().ends_with(".hpack") && row.enabled => {
+                        tube_net::install_pack(row.path.clone());
+                    }
+                    Some(_) => tube_library::say(
+                        "Only .hpack files can be installed. Turn the pack ON first.",
+                    ),
+                    None => {}
+                }
+            }
+            Some(Action::LibBgPick) => {
+                let dir = tube_bg::dir(&self.catalog.config.game_home(&self.home));
+                let _ = std::fs::create_dir_all(&dir);
+                if let Err(e) = crate::ha_launcher::documents::begin_into_dir(dir) {
+                    self.catalog.status = e;
+                }
+            }
+            Some(Action::LibBgClear) => {
+                tube_bg::clear(&self.catalog.config.game_home(&self.home));
+                self.catalog.status = "Background removed.".into();
             }
             Some(Action::LibNet) => {
                 tube_library::set_tab(3);

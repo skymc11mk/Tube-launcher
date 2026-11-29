@@ -157,6 +157,35 @@ fn install_version_in(
     Ok(record)
 }
 
+/// Tube Launcher: installs a `.hpack` the player already has (a file on the phone) into the
+/// game's own folder: each mod from the registry, checked by hash, then the pack's overrides.
+pub fn install_file(path: &Path, progress: &dyn Fn(&str, f32)) -> Result<String, String> {
+    let registry = index()?;
+    let pack = Modpack::read(path)?;
+    let home = crate::ha_launcher::backend::game_home();
+    fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
+    let mut missing = Vec::new();
+    let mut done = 0usize;
+    for m in &pack.manifest.mods {
+        let found = registry
+            .project(&m.id)
+            .and_then(|mp| Some((mp, mp.versions.iter().find(|w| w.version == m.version)?)));
+        let Some((mp, mv)) = found.filter(|(_, mv)| mv.file.sha256 == m.sha256) else {
+            missing.push(format!("{} {}", m.id, m.version));
+            continue;
+        };
+        install_version(&registry, local(), mp, mv, &home, progress)?;
+        java::set_enabled(&home, &m.id, m.on)?;
+        done += 1;
+    }
+    Modpack::extract_overrides(path, &home)?;
+    let mut text = format!("{}: {done} mods installed.", pack.manifest.name);
+    if !missing.is_empty() {
+        text.push_str(&format!(" Not in the registry: {}.", missing.join(", ")));
+    }
+    Ok(text)
+}
+
 /// Turns the game's command into the pack's profile: its own game folder (the player's
 /// options.txt copied in when the pack brings none), its taken-down mods turned off first.
 pub fn apply(cmd: &mut Command, work: &Path) -> Result<(), String> {

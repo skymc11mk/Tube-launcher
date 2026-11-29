@@ -149,3 +149,34 @@ pub fn get(index: usize, dest: PathBuf) {
         });
     });
 }
+
+/// Installs a `.hpack` file from the modpacks folder.
+pub fn install_pack(path: PathBuf) {
+    NET.with(|n| {
+        let mut n = n.borrow_mut();
+        if n.loading {
+            n.note = "Wait for the current task.".into();
+            return;
+        }
+        n.loading = true;
+        n.note = "Installing the modpack...".into();
+        let (tx, rx) = mpsc::channel();
+        n.rx = Some(rx);
+        std::thread::spawn(move || {
+            let text = match browser::horizon::pack::install_file(&path, &|_, _| {}) {
+                Ok(text) => text,
+                Err(e) => format!("Install failed: {e}"),
+            };
+            let _ = tx.send(Msg::Done(text));
+        });
+    });
+}
+
+/// What the install or download is saying now.
+pub fn note() -> String {
+    NET.with(|n| {
+        let mut n = n.borrow_mut();
+        poll(&mut n);
+        n.note.clone()
+    })
+}
