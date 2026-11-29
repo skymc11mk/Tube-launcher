@@ -9,7 +9,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const OFF: &str = ".disabled";
-pub const PER_PAGE: usize = 6;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
@@ -143,16 +142,21 @@ pub struct State {
     pub dirty: bool,
     pub worlds: Vec<Row>,
     pub rows: Vec<Row>,
+    pub per_page: usize,
+    pub loaded: Option<std::time::Instant>,
 }
 
 thread_local! {
-    static STATE: RefCell<State> = RefCell::new(State { dirty: true, ..State::default() });
+    static STATE: RefCell<State> = RefCell::new(State { dirty: true, per_page: 3, ..State::default() });
 }
 
 pub fn snapshot(game: &Path) -> State {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
-        if s.dirty {
+        let stale = s
+            .loaded
+            .is_none_or(|t| t.elapsed() > std::time::Duration::from_secs(2));
+        if s.dirty || stale {
             reload(&mut s, game);
         }
         s.clone()
@@ -171,19 +175,21 @@ fn reload(s: &mut State, game: &Path) {
             .map(|w| datapacks(&w.path))
             .unwrap_or_default(),
         1 => worlds(game),
-        _ => modpacks(game),
+        2 => modpacks(game),
+        _ => Vec::new(),
     };
-    let pages = s.rows.len().div_ceil(PER_PAGE).max(1);
+    let pages = s.rows.len().div_ceil(s.per_page.max(1)).max(1);
     if s.page >= pages {
         s.page = pages - 1;
     }
     s.dirty = false;
+    s.loaded = Some(std::time::Instant::now());
 }
 
 pub fn set_tab(tab: u8) {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
-        s.tab = tab.min(2);
+        s.tab = tab.min(3);
         s.page = 0;
         s.note.clear();
         s.dirty = true;
@@ -203,13 +209,33 @@ pub fn next_world() {
 pub fn turn_page(forward: bool) {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
-        let pages = s.rows.len().div_ceil(PER_PAGE).max(1);
+        let pages = s.rows.len().div_ceil(s.per_page.max(1)).max(1);
         if forward {
             s.page = (s.page + 1).min(pages - 1);
         } else {
             s.page = s.page.saturating_sub(1);
         }
     });
+}
+
+pub fn set_per_page(n: usize) {
+    STATE.with(|s| s.borrow_mut().per_page = n.clamp(1, 8));
+}
+
+pub fn tab() -> u8 {
+    STATE.with(|s| s.borrow().tab)
+}
+
+/// The folder of the selected world, when there is one.
+pub fn selected_world() -> Option<PathBuf> {
+    STATE.with(|s| {
+        let s = s.borrow();
+        s.worlds.get(s.world).map(|w| w.path.clone())
+    })
+}
+
+pub fn say(note: &str) {
+    STATE.with(|s| s.borrow_mut().note = note.to_owned());
 }
 
 pub fn mark_dirty() {

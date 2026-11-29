@@ -9,6 +9,8 @@ use crate::ha_launcher::client::{
 mod display_settings;
 #[path = "tube_library.rs"]
 mod tube_library;
+#[path = "tube_net.rs"]
+mod tube_net;
 use crate::ha_launcher::game::Renderer;
 use std::sync::atomic::Ordering;
 use winit::{
@@ -230,6 +232,8 @@ impl AnimState {
             || (self.modal_anim > 0.01 && self.modal_anim < 0.99)
             || self.theme_pulse < 0.99
             || self.section_expand.iter().any(|v| *v > 0.01 && *v < 0.99)
+            // The gold sweep under the header keeps moving.
+            || self.shimmer_phase >= 0.0
     }
 }
 
@@ -300,6 +304,9 @@ pub(super) enum Action {
     LibToggle(usize),
     LibPage(bool),
     LibBrowse(u8),
+    LibNet,
+    LibGet(usize),
+    LibImport,
     SignOut,
     LoginLink,
     CloseLogin,
@@ -1240,6 +1247,18 @@ impl Launcher {
         );
         self.targets
             .push(([pill_x, pill_y, pill_w, pill_h], Action::Account));
+
+        // Animated gold sweep under the header.
+        {
+            let sweep_w = (w * 0.28).max(80.0);
+            ui.rounded(0.0, 54.0, w, 1.5, 0.0, color::with_alpha(my3_accent(), 0.16));
+            let sx = (w + sweep_w) * self.anim.shimmer_phase - sweep_w;
+            let x0 = sx.max(0.0);
+            let x1 = (sx + sweep_w).min(w);
+            if x1 - x0 > 1.0 {
+                ui.rounded(x0, 54.0, x1 - x0, 1.5, 0.0, color::with_alpha(my3_accent(), 0.9));
+            }
+        }
 
         // ---- Left Vertical Navigation Rail + Smooth Gliding Active Pill ----
         let sidebar_w = if w < 560.0 { 136.0 } else { 184.0 };
@@ -2200,158 +2219,176 @@ impl Launcher {
     }
 
     /// Tube Launcher library: data packs (per world), worlds and modpack files, each with a
-    /// switch, plus buttons to browse Modrinth, CurseForge and Horizon.
+    /// switch, plus in-app data pack downloads from Modrinth.
     fn draw_library(&mut self, ui: &mut Ui, content_x: f32, content_w: f32, h: f32, top: f32) {
         let game = self.catalog.config.game_home(&self.home);
         let st = tube_library::snapshot(&game);
-        ui.text(Face::SemiBold, 19.0, content_x, top, my3_text(), "Library");
+        let net = tube_net::view();
+        let browsing = st.tab == 3;
 
-        // Tabs.
+        // Tabs (the browse view keeps "Data Packs" lit).
         let tabs = ["Data Packs", "Worlds", "Modpacks"];
         let tab_w = ((content_w - 12.0) / 3.0).max(70.0);
+        let lit = if browsing { 0 } else { st.tab as usize };
         for (i, name) in tabs.iter().enumerate() {
             button(
                 ui,
                 &mut self.targets,
-                [content_x + i as f32 * (tab_w + 6.0), top + 32.0, tab_w, 34.0],
+                [content_x + i as f32 * (tab_w + 6.0), top - 8.0, tab_w, 30.0],
                 name,
                 Action::LibTab(i as u8),
-                st.tab as usize == i,
+                lit == i,
             );
         }
 
-        // World picker (data packs live inside a world).
-        let mut y = top + 78.0;
-        if st.tab == 0 {
+        // One line under the tabs: the world, or what the browse view is.
+        let mut y = top + 28.0;
+        if st.tab == 0 || browsing {
             let label = match st.worlds.get(st.world) {
                 Some(w) => format!("World: {}  (tap to change)", w.label),
                 None => "No worlds yet. Create one in the game first.".to_owned(),
             };
-            let fitted = ui.fit_text(Face::Medium, 13.5, &label, content_w - 24.0);
+            let fitted = ui.fit_text(Face::Medium, 13.0, &label, content_w - 24.0);
             button(
                 ui,
                 &mut self.targets,
-                [content_x, y, content_w, 34.0],
+                [content_x, y, content_w, 28.0],
                 &fitted,
                 Action::LibWorld,
                 false,
             );
-            y += 44.0;
+            y += 36.0;
         }
 
-        // Rows.
-        let first = st.page * tube_library::PER_PAGE;
-        let row_h = 44.0;
-        if st.rows.is_empty() {
-            let hint = match st.tab {
-                0 => "No data packs in this world. Browse below, then add the .zip with Open Files.",
-                1 => "No worlds found.",
-                _ => "No modpack files. Put .hpack or .mrpack files in the modpacks folder.",
+        // How many rows fit between here and the bottom controls.
+        let row_h = 38.0;
+        let bottom = h - 46.0;
+        let note_y = bottom - 20.0;
+        let fit = (((note_y - 4.0) - y) / row_h).floor().max(1.0) as usize;
+        tube_library::set_per_page(fit);
+
+        let (total, first) = if browsing {
+            (net.titles.len(), net.page * fit)
+        } else {
+            (st.rows.len(), st.page * fit)
+        };
+        if total == 0 {
+            let hint = if browsing {
+                if net.loading {
+                    "Loading..."
+                } else {
+                    "Nothing to show."
+                }
+            } else {
+                match st.tab {
+                    0 => "No data packs in this world yet. Use Get or Import below.",
+                    1 => "No worlds found.",
+                    _ => "No modpack files in the modpacks folder yet.",
+                }
             };
             let fitted = ui.fit_text(Face::Regular, 13.0, hint, content_w);
-            ui.text(Face::Regular, 13.0, content_x, y + 8.0, my3_muted(), &fitted);
-        }
-        for (n, row) in st
-            .rows
-            .iter()
-            .enumerate()
-            .skip(first)
-            .take(tube_library::PER_PAGE)
-        {
-            if y + row_h > h - 96.0 {
-                break;
-            }
-            ui.rounded(content_x, y, content_w, row_h - 6.0, 14.0, my3_surface());
-            ui.border(content_x, y, content_w, row_h - 6.0, 14.0, my3_border());
-            let fitted = ui.fit_text(Face::Medium, 14.0, &row.label, content_w - 120.0);
-            ui.text(
-                Face::Medium,
-                14.0,
-                content_x + 14.0,
-                y + 10.0,
-                if row.enabled { my3_text() } else { my3_muted() },
-                &fitted,
-            );
-            button(
-                ui,
-                &mut self.targets,
-                [content_x + content_w - 92.0, y + 4.0, 82.0, 28.0],
-                if row.enabled { "ON" } else { "OFF" },
-                Action::LibToggle(n),
-                row.enabled,
-            );
-            y += row_h;
+            ui.text(Face::Regular, 13.0, content_x, y + 6.0, my3_muted(), &fitted);
         }
 
-        // Paging and note.
-        let pages = st.rows.len().div_ceil(tube_library::PER_PAGE).max(1);
-        let foot = h - 84.0;
-        if pages > 1 {
-            button(
-                ui,
-                &mut self.targets,
-                [content_x, foot - 36.0, 70.0, 28.0],
-                "Prev",
-                Action::LibPage(false),
-                false,
-            );
-            button(
-                ui,
-                &mut self.targets,
-                [content_x + 78.0, foot - 36.0, 70.0, 28.0],
-                "Next",
-                Action::LibPage(true),
-                false,
-            );
-            ui.text(
-                Face::Regular,
-                12.5,
-                content_x + 158.0,
-                foot - 32.0,
-                my3_muted(),
-                &format!("{} / {}", st.page + 1, pages),
-            );
-        }
-        let note = if st.note.is_empty() {
-            self.catalog.status.clone()
+        let mut drawn = 0;
+        if browsing {
+            for (n, (title, author)) in net.titles.iter().enumerate().skip(first).take(fit) {
+                ui.rounded(content_x, y, content_w, row_h - 6.0, 12.0, my3_surface());
+                ui.border(content_x, y, content_w, row_h - 6.0, 12.0, my3_border());
+                let line = format!("{title}  -  {author}");
+                let fitted = ui.fit_text(Face::Medium, 13.5, &line, content_w - 112.0);
+                ui.text(Face::Medium, 13.5, content_x + 12.0, y + 7.0, my3_text(), &fitted);
+                button(
+                    ui,
+                    &mut self.targets,
+                    [content_x + content_w - 90.0, y + 2.0, 80.0, 26.0],
+                    "Get",
+                    Action::LibGet(n),
+                    true,
+                );
+                y += row_h;
+                drawn += 1;
+            }
         } else {
+            for (n, row) in st.rows.iter().enumerate().skip(first).take(fit) {
+                ui.rounded(content_x, y, content_w, row_h - 6.0, 12.0, my3_surface());
+                ui.border(content_x, y, content_w, row_h - 6.0, 12.0, my3_border());
+                let fitted = ui.fit_text(Face::Medium, 13.5, &row.label, content_w - 112.0);
+                ui.text(
+                    Face::Medium,
+                    13.5,
+                    content_x + 12.0,
+                    y + 7.0,
+                    if row.enabled { my3_text() } else { my3_muted() },
+                    &fitted,
+                );
+                button(
+                    ui,
+                    &mut self.targets,
+                    [content_x + content_w - 90.0, y + 2.0, 80.0, 26.0],
+                    if row.enabled { "ON" } else { "OFF" },
+                    Action::LibToggle(n),
+                    row.enabled,
+                );
+                y += row_h;
+                drawn += 1;
+            }
+        }
+        let _ = drawn;
+
+        // The note, just above the buttons.
+        let note = if browsing && !net.note.is_empty() {
+            net.note.clone()
+        } else if !st.note.is_empty() {
             st.note.clone()
+        } else {
+            self.catalog.status.clone()
         };
         let fitted = ui.fit_text(Face::Regular, 12.0, &note, content_w);
-        ui.text(Face::Regular, 12.0, content_x, foot - 6.0, my3_muted(), &fitted);
+        ui.text(Face::Regular, 12.0, content_x, note_y, my3_muted(), &fitted);
 
-        // Browse and files.
-        let bw = ((content_w - 18.0) / 4.0).max(60.0);
-        let items: [(&str, Action); 4] = if st.tab == 2 {
-            [
-                ("Horizon", Action::LibBrowse(2)),
-                ("Modrinth", Action::LibBrowse(0)),
-                ("Files", Action::GameFiles),
-                ("Refresh", Action::LibTab(2)),
+        // Bottom row of buttons.
+        let items: Vec<(&str, Action, bool)> = if browsing {
+            vec![
+                ("Back", Action::LibTab(0), false),
+                ("CurseForge", Action::LibBrowse(1), false),
+                ("Prev", Action::LibPage(false), false),
+                ("Next", Action::LibPage(true), true),
+            ]
+        } else if st.tab == 0 {
+            vec![
+                ("Get (Modrinth)", Action::LibNet, true),
+                ("CurseForge", Action::LibBrowse(1), false),
+                ("Import", Action::LibImport, false),
+                ("Prev", Action::LibPage(false), false),
+                ("Next", Action::LibPage(true), false),
             ]
         } else if st.tab == 1 {
-            [
-                ("Import", Action::WorldFiles),
-                ("Files", Action::GameFiles),
-                ("Refresh", Action::LibTab(1)),
-                ("Play", Action::Play),
+            vec![
+                ("Import", Action::WorldFiles, true),
+                ("Files", Action::GameFiles, false),
+                ("Prev", Action::LibPage(false), false),
+                ("Next", Action::LibPage(true), false),
             ]
         } else {
-            [
-                ("Modrinth", Action::LibBrowse(0)),
-                ("CurseForge", Action::LibBrowse(1)),
-                ("Files", Action::GameFiles),
-                ("Refresh", Action::LibTab(0)),
+            vec![
+                ("Horizon", Action::LibBrowse(2), true),
+                ("Modrinth", Action::LibBrowse(3), false),
+                ("Files", Action::GameFiles, false),
+                ("Prev", Action::LibPage(false), false),
+                ("Next", Action::LibPage(true), false),
             ]
         };
-        for (i, (name, action)) in items.into_iter().enumerate() {
+        let count = items.len() as f32;
+        let bw = ((content_w - 6.0 * (count - 1.0)) / count).max(50.0);
+        for (i, (name, action, accent)) in items.into_iter().enumerate() {
             button(
                 ui,
                 &mut self.targets,
-                [content_x + i as f32 * (bw + 6.0), h - 46.0, bw, 34.0],
+                [content_x + i as f32 * (bw + 6.0), bottom, bw, 34.0],
                 name,
                 action,
-                i == 0,
+                accent,
             );
         }
     }
@@ -6227,7 +6264,33 @@ impl Launcher {
             }
             Some(Action::LibTab(t)) => tube_library::set_tab(t),
             Some(Action::LibWorld) => tube_library::next_world(),
-            Some(Action::LibPage(forward)) => tube_library::turn_page(forward),
+            Some(Action::LibPage(forward)) => {
+                if tube_library::tab() == 3 {
+                    let per = tube_library::snapshot(&self.catalog.config.game_home(&self.home))
+                        .per_page;
+                    tube_net::turn_page(forward, per);
+                } else {
+                    tube_library::turn_page(forward);
+                }
+            }
+            Some(Action::LibNet) => {
+                tube_library::set_tab(3);
+                tube_net::load_if_empty();
+            }
+            Some(Action::LibGet(i)) => match tube_library::selected_world() {
+                Some(world) => tube_net::get(i, world.join("datapacks")),
+                None => tube_library::say("Pick a world first."),
+            },
+            Some(Action::LibImport) => match tube_library::selected_world() {
+                Some(world) => {
+                    let dir = world.join("datapacks");
+                    let _ = std::fs::create_dir_all(&dir);
+                    if let Err(e) = crate::ha_launcher::documents::begin_into_dir(dir) {
+                        tube_library::say(&e);
+                    }
+                }
+                None => tube_library::say("Pick a world first."),
+            },
             Some(Action::LibToggle(i)) => {
                 let game = self.catalog.config.game_home(&self.home);
                 tube_library::toggle(&game, i);
@@ -6236,6 +6299,7 @@ impl Launcher {
                 let url = match which {
                     0 => "https://modrinth.com/discover/datapacks",
                     1 => "https://www.curseforge.com/minecraft/data-packs",
+                    3 => "https://modrinth.com/discover/modpacks",
                     _ => "https://playhorizon.dev/",
                 };
                 self.catalog.status = if crate::ha_launcher::platform::open_url(url) {
