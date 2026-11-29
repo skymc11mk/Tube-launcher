@@ -7,6 +7,8 @@ use crate::ha_launcher::client::{
 };
 #[path = "display_settings.rs"]
 mod display_settings;
+#[path = "tube_library.rs"]
+mod tube_library;
 use crate::ha_launcher::game::Renderer;
 use std::sync::atomic::Ordering;
 use winit::{
@@ -293,6 +295,11 @@ pub(super) enum Action {
     CancelLogin,
     ReviewApp,
     Repository,
+    LibTab(u8),
+    LibWorld,
+    LibToggle(usize),
+    LibPage(bool),
+    LibBrowse(u8),
     SignOut,
     LoginLink,
     CloseLogin,
@@ -806,6 +813,7 @@ fn page_icon(page: Page) -> Icon {
         Page::Installed => Icon::Installed,
         Page::Settings => Icon::Settings,
         Page::Skins => Icon::Installed,
+        Page::Library => Icon::Installed,
     }
 }
 
@@ -1148,7 +1156,8 @@ impl Launcher {
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
-        ui.horizon_logo(18.0, 12.0, 28.0);
+        // Tube Launcher: no logo here, just the name and the version.
+        let _ = &self.app_version;
         let account_name = self
             .login
             .profile
@@ -1187,13 +1196,13 @@ impl Launcher {
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
         let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
-        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "Tube Launcher");
-        let fitted_version = ui.fit_text(Face::Regular, 11.0, &self.app_version, brand_w);
+        ui.text(Face::SemiBold, 18.0, 20.0, 9.0, my3_accent(), "Tube Launcher");
+        let fitted_version = ui.fit_text(Face::Regular, 11.0, "Version 1", brand_w);
         ui.text(
             Face::Regular,
             11.0,
-            54.0,
-            30.0,
+            20.0,
+            31.0,
             my3_muted(),
             &fitted_version,
         );
@@ -1243,7 +1252,7 @@ impl Launcher {
             my3_border(),
         );
         let nav_start_y = 62.0;
-        let nav_step = ((h - nav_start_y - 14.0) / 6.0).clamp(36.0, 48.0);
+        let nav_step = ((h - nav_start_y - 14.0) / 7.0).clamp(34.0, 48.0);
         let nav_h = (nav_step - 5.0).clamp(32.0, 41.0);
         let selected_idx = Page::ALL
             .iter()
@@ -1280,6 +1289,9 @@ impl Launcher {
             let nw = sidebar_w - 20.0;
             let selected = *page == self.catalog.page;
             let fg = if selected { my3_text() } else { my3_muted() };
+            if selected {
+                ui.rounded(nx, ny + 7.0, 4.0, (nav_h - 14.0).max(8.0), 2.0, my3_accent());
+            }
             ui.icon(
                 page_icon(*page),
                 nx + 14.0,
@@ -1517,6 +1529,8 @@ impl Launcher {
                     );
                 }
             }
+        } else if page == Page::Library {
+            self.draw_library(&mut ui, content_x, content_w, h, 62.0 + slide_y);
         } else if page == Page::Skins {
             self.wardrobe.draw(
                 &mut ui,
@@ -1960,19 +1974,6 @@ impl Launcher {
                     &fitted,
                 );
             }
-            if page == Page::Play
-                || (page == Page::Settings
-                    && self.catalog.settings_category == SettingsCategory::Overview)
-            {
-                button(
-                    &mut ui,
-                    &mut self.targets,
-                    [w - 118.0, h - 38.0, 92.0, 28.0],
-                    "GitHub",
-                    Action::Repository,
-                    false,
-                );
-            }
         }
 
         // Material You 3 Project Detail Modal (Versions, Modrinth Description, Gallery Screenshots)
@@ -2196,6 +2197,163 @@ impl Launcher {
             crate::ha_launcher::client::ui_theme::reset_atlas();
         }
         Ok(())
+    }
+
+    /// Tube Launcher library: data packs (per world), worlds and modpack files, each with a
+    /// switch, plus buttons to browse Modrinth, CurseForge and Horizon.
+    fn draw_library(&mut self, ui: &mut Ui, content_x: f32, content_w: f32, h: f32, top: f32) {
+        let game = self.catalog.config.game_home(&self.home);
+        let st = tube_library::snapshot(&game);
+        ui.text(Face::SemiBold, 19.0, content_x, top, my3_text(), "Library");
+
+        // Tabs.
+        let tabs = ["Data Packs", "Worlds", "Modpacks"];
+        let tab_w = ((content_w - 12.0) / 3.0).max(70.0);
+        for (i, name) in tabs.iter().enumerate() {
+            button(
+                ui,
+                &mut self.targets,
+                [content_x + i as f32 * (tab_w + 6.0), top + 32.0, tab_w, 34.0],
+                name,
+                Action::LibTab(i as u8),
+                st.tab as usize == i,
+            );
+        }
+
+        // World picker (data packs live inside a world).
+        let mut y = top + 78.0;
+        if st.tab == 0 {
+            let label = match st.worlds.get(st.world) {
+                Some(w) => format!("World: {}  (tap to change)", w.label),
+                None => "No worlds yet. Create one in the game first.".to_owned(),
+            };
+            let fitted = ui.fit_text(Face::Medium, 13.5, &label, content_w - 24.0);
+            button(
+                ui,
+                &mut self.targets,
+                [content_x, y, content_w, 34.0],
+                &fitted,
+                Action::LibWorld,
+                false,
+            );
+            y += 44.0;
+        }
+
+        // Rows.
+        let first = st.page * tube_library::PER_PAGE;
+        let row_h = 44.0;
+        if st.rows.is_empty() {
+            let hint = match st.tab {
+                0 => "No data packs in this world. Browse below, then add the .zip with Open Files.",
+                1 => "No worlds found.",
+                _ => "No modpack files. Put .hpack or .mrpack files in the modpacks folder.",
+            };
+            let fitted = ui.fit_text(Face::Regular, 13.0, hint, content_w);
+            ui.text(Face::Regular, 13.0, content_x, y + 8.0, my3_muted(), &fitted);
+        }
+        for (n, row) in st
+            .rows
+            .iter()
+            .enumerate()
+            .skip(first)
+            .take(tube_library::PER_PAGE)
+        {
+            if y + row_h > h - 96.0 {
+                break;
+            }
+            ui.rounded(content_x, y, content_w, row_h - 6.0, 14.0, my3_surface());
+            ui.border(content_x, y, content_w, row_h - 6.0, 14.0, my3_border());
+            let fitted = ui.fit_text(Face::Medium, 14.0, &row.label, content_w - 120.0);
+            ui.text(
+                Face::Medium,
+                14.0,
+                content_x + 14.0,
+                y + 10.0,
+                if row.enabled { my3_text() } else { my3_muted() },
+                &fitted,
+            );
+            button(
+                ui,
+                &mut self.targets,
+                [content_x + content_w - 92.0, y + 4.0, 82.0, 28.0],
+                if row.enabled { "ON" } else { "OFF" },
+                Action::LibToggle(n),
+                row.enabled,
+            );
+            y += row_h;
+        }
+
+        // Paging and note.
+        let pages = st.rows.len().div_ceil(tube_library::PER_PAGE).max(1);
+        let foot = h - 84.0;
+        if pages > 1 {
+            button(
+                ui,
+                &mut self.targets,
+                [content_x, foot - 36.0, 70.0, 28.0],
+                "Prev",
+                Action::LibPage(false),
+                false,
+            );
+            button(
+                ui,
+                &mut self.targets,
+                [content_x + 78.0, foot - 36.0, 70.0, 28.0],
+                "Next",
+                Action::LibPage(true),
+                false,
+            );
+            ui.text(
+                Face::Regular,
+                12.5,
+                content_x + 158.0,
+                foot - 32.0,
+                my3_muted(),
+                &format!("{} / {}", st.page + 1, pages),
+            );
+        }
+        let note = if st.note.is_empty() {
+            self.catalog.status.clone()
+        } else {
+            st.note.clone()
+        };
+        let fitted = ui.fit_text(Face::Regular, 12.0, &note, content_w);
+        ui.text(Face::Regular, 12.0, content_x, foot - 6.0, my3_muted(), &fitted);
+
+        // Browse and files.
+        let bw = ((content_w - 18.0) / 4.0).max(60.0);
+        let items: [(&str, Action); 4] = if st.tab == 2 {
+            [
+                ("Horizon", Action::LibBrowse(2)),
+                ("Modrinth", Action::LibBrowse(0)),
+                ("Files", Action::GameFiles),
+                ("Refresh", Action::LibTab(2)),
+            ]
+        } else if st.tab == 1 {
+            [
+                ("Import", Action::WorldFiles),
+                ("Files", Action::GameFiles),
+                ("Refresh", Action::LibTab(1)),
+                ("Play", Action::Play),
+            ]
+        } else {
+            [
+                ("Modrinth", Action::LibBrowse(0)),
+                ("CurseForge", Action::LibBrowse(1)),
+                ("Files", Action::GameFiles),
+                ("Refresh", Action::LibTab(0)),
+            ]
+        };
+        for (i, (name, action)) in items.into_iter().enumerate() {
+            button(
+                ui,
+                &mut self.targets,
+                [content_x + i as f32 * (bw + 6.0), h - 46.0, bw, 34.0],
+                name,
+                action,
+                i == 0,
+            );
+        }
     }
 
     /// Material Design 3 Library & Content Manager with two top sub-views:
@@ -6067,6 +6225,26 @@ impl Launcher {
                 self.catalog.remove_local(&self.home);
                 self.chooser = None;
             }
+            Some(Action::LibTab(t)) => tube_library::set_tab(t),
+            Some(Action::LibWorld) => tube_library::next_world(),
+            Some(Action::LibPage(forward)) => tube_library::turn_page(forward),
+            Some(Action::LibToggle(i)) => {
+                let game = self.catalog.config.game_home(&self.home);
+                tube_library::toggle(&game, i);
+            }
+            Some(Action::LibBrowse(which)) => {
+                let url = match which {
+                    0 => "https://modrinth.com/discover/datapacks",
+                    1 => "https://www.curseforge.com/minecraft/data-packs",
+                    _ => "https://playhorizon.dev/",
+                };
+                self.catalog.status = if crate::ha_launcher::platform::open_url(url) {
+                    "Opened in your browser. Download the file, then add it with Open Files."
+                } else {
+                    "No browser available."
+                }
+                .into();
+            }
             Some(Action::Repository) => {
                 self.catalog.status = if crate::ha_launcher::platform::open_repository() {
                     "Repository opened in browser."
@@ -6187,6 +6365,9 @@ impl Launcher {
                         &self.catalog.config.name,
                         &self.catalog.config.microsoft_client_id,
                     );
+                }
+                if page == Page::Library {
+                    tube_library::mark_dirty();
                 }
                 self.catalog.editing = None;
                 self.catalog.project_modal = None;
