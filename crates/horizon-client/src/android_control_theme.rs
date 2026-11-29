@@ -2001,7 +2001,7 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
         accent,
     );
 
-    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Starling");
+    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Tube Launcher");
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(
         Face::Mono,
@@ -2151,7 +2151,7 @@ impl ThemePreset {
     pub fn palette_rgb(self) -> (u32, u32, u32, u32, u32, u32, bool) {
         match self {
             Self::ObsidianViolet | Self::Custom => (
-                0x13111C, 0x1D192B, 0x9A7BFF, 0x161129, 0x1E1638, 0x0E0C16, false,
+                0x0B0806, 0x1A130D, 0xF2B134, 0x120C07, 0x24170B, 0x070504, false,
             ),
             Self::CyberCyan => (
                 0x0C131F, 0x152033, 0x38BDF8, 0x0D1B2E, 0x102942, 0x09101B, false,
@@ -2299,9 +2299,9 @@ impl Default for LauncherThemeConfig {
             preset: ThemePreset::ObsidianViolet,
             appearance: ThemeAppearance::Dark,
             background_mode: BackgroundMode::Solid,
-            custom_bg_hex: "#13111C".into(),
+            custom_bg_hex: "#0B0806".into(),
             custom_surface_hex: "#1D192B".into(),
-            custom_accent_hex: "#9A7BFF".into(),
+            custom_accent_hex: "#F2B134".into(),
             gradient_direction: GradientDirection::DiagonalDown,
             gradient_start_hex: "#1A1333".into(),
             gradient_mid_hex: "#131A2E".into(),
@@ -2415,13 +2415,13 @@ impl LauncherThemeConfig {
         }
         self.gradient_mid_pos = self.gradient_mid_pos.clamp(0.15, 0.85);
         if parse_hex_color(&self.custom_bg_hex).is_none() {
-            self.custom_bg_hex = "#13111C".into();
+            self.custom_bg_hex = "#0B0806".into();
         }
         if parse_hex_color(&self.custom_surface_hex).is_none() {
             self.custom_surface_hex = "#1D192B".into();
         }
         if parse_hex_color(&self.custom_accent_hex).is_none() {
-            self.custom_accent_hex = "#9A7BFF".into();
+            self.custom_accent_hex = "#F2B134".into();
         }
         if parse_hex_color(&self.gradient_start_hex).is_none() {
             self.gradient_start_hex = "#1A1333".into();
@@ -2473,13 +2473,13 @@ impl LauncherThemeConfig {
         if is_light && rgb_luminance(bg_rgb) < 0.45 {
             bg_rgb = blend_rgb(0xF3F1FA, def_acc, 0.06);
         } else if !is_light && rgb_luminance(bg_rgb) > 0.65 {
-            bg_rgb = 0x13111C;
+            bg_rgb = 0x0B0806;
         }
 
         let mut accent_rgb = parse_hex_color(&self.custom_accent_hex).unwrap_or(def_acc);
         // Protect accent legibility against background
         if is_light && rgb_luminance(accent_rgb) > 0.72 {
-            accent_rgb = blend_rgb(accent_rgb, 0x1E1638, 0.45);
+            accent_rgb = blend_rgb(accent_rgb, 0x24170B, 0.45);
         } else if !is_light && rgb_luminance(accent_rgb) < 0.15 {
             accent_rgb = blend_rgb(accent_rgb, 0xFFFFFF, 0.45);
         }
@@ -2546,22 +2546,22 @@ impl LauncherThemeConfig {
             blend_rgb(surf_rgb, accent_rgb, 0.24)
         };
         let border_rgb = if is_light {
-            blend_rgb(bg_rgb, 0x1D192B, 0.16)
+            blend_rgb(bg_rgb, 0x1A130D, 0.16)
         } else {
             blend_rgb(surf_rgb, 0xFFFFFF, 0.11)
         };
         let border_strong_rgb = if is_light {
-            blend_rgb(bg_rgb, 0x1D192B, 0.34)
+            blend_rgb(bg_rgb, 0x1A130D, 0.34)
         } else {
             blend_rgb(surf_rgb, 0xFFFFFF, 0.28)
         };
         let on_accent_rgb = if rgb_luminance(accent_rgb) > 0.48 {
-            0x140E26
+            0x1A1007
         } else {
             0xFFFFFF
         };
-        let text_primary_rgb = if is_light { 0x1A1626 } else { 0xF5F2FC };
-        let text_muted_rgb = if is_light { 0x5E5675 } else { 0xA39BBF };
+        let text_primary_rgb = if is_light { 0x1A1626 } else { 0xFFF4DC };
+        let text_muted_rgb = if is_light { 0x5E5675 } else { 0xB5A58A };
 
         // Solid fallback even if gradient mode is active
         let solid_fallback_rgb = if self.background_mode == BackgroundMode::Gradient {
@@ -2856,7 +2856,7 @@ mod tests {
             ..Default::default()
         };
         cfg.sanitize();
-        assert_eq!(cfg.custom_bg_hex, "#13111C");
+        assert_eq!(cfg.custom_bg_hex, "#0B0806");
         assert_eq!(cfg.gradient_mid_pos, 0.85);
 
         cfg.apply_preset(ThemePreset::DaylightFrost);
