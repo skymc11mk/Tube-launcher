@@ -1203,7 +1203,9 @@ impl Launcher {
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
         let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
-        ui.text(Face::SemiBold, 18.0, 20.0, 9.0, my3_accent(), "Tube Launcher");
+        ui.text(Face::SemiBold, 18.0, 20.0, 9.0, my3_text(), "Tube ");
+        let tube_w = ui.measure(Face::SemiBold, 18.0, "Tube ");
+        ui.text(Face::SemiBold, 18.0, 20.0 + tube_w, 9.0, my3_accent(), "Launcher");
         let fitted_version = ui.fit_text(Face::Regular, 11.0, "Version 1", brand_w);
         ui.text(
             Face::Regular,
@@ -1464,47 +1466,54 @@ impl Launcher {
                     Action::CancelInstall,
                 );
             } else {
+                let wide = content_w > 560.0;
+                let hero_w = if wide { content_w - 212.0 } else { content_w };
                 let card_y = 66.0 + slide_y;
-                let card_h = (h - 178.0).clamp(220.0, 280.0);
-                ui.rounded(content_x, card_y, content_w, card_h, 20.0, my3_surface());
-                ui.border(content_x, card_y, content_w, card_h, 20.0, my3_border());
+                let card_h = (h - 150.0).clamp(150.0, 260.0);
+                ui.rounded(content_x, card_y, hero_w, card_h, 20.0, my3_surface());
+                ui.border(content_x, card_y, hero_w, card_h, 20.0, my3_accent());
+                // A band of the accent along the top of the card.
+                ui.rounded(content_x + 20.0, card_y, hero_w - 40.0, 3.0, 1.5, my3_accent());
 
+                let hx = content_x + 22.0;
+                let tube_w = ui.measure(Face::SemiBold, 30.0, "Tube ");
+                ui.text(Face::SemiBold, 30.0, hx, card_y + 16.0, my3_text(), "Tube ");
                 ui.text(
                     Face::SemiBold,
-                    23.0,
-                    content_x + 22.0,
-                    card_y + 18.0,
-                    my3_text(),
-                    if installed {
-                        "Ready to play"
-                    } else if compact {
-                        "Your Java worlds"
-                    } else {
-                        "Your worlds. Your mods. Your launcher."
-                    },
+                    30.0,
+                    hx + tube_w,
+                    card_y + 16.0,
+                    my3_accent(),
+                    "Launcher",
                 );
-                ui.text(
+                let tagline = ui.fit_text(
                     Face::Regular,
                     14.0,
-                    content_x + 22.0,
-                    card_y + 52.0,
-                    my3_muted(),
+                    "Your worlds. Your mods. Your launcher.",
+                    hero_w - 44.0,
+                );
+                ui.text(Face::Regular, 14.0, hx, card_y + 56.0, my3_text(), &tagline);
+                let sub = ui.fit_text(
+                    Face::Regular,
+                    12.5,
                     &format!(
                         "Minecraft 26.3 • Profile {} • {}",
                         self.catalog.config.profile + 1,
                         self.catalog.config.renderer.label()
                     ),
+                    hero_w - 44.0,
                 );
+                ui.text(Face::Regular, 12.5, hx, card_y + 78.0, my3_muted(), &sub);
 
-                let btn_y = (h - 92.0).max(card_y + card_h + 12.0);
-                let play_w = content_w.min(256.0);
+                let btn_y = card_y + card_h - 62.0;
+                let play_w = (hero_w - 44.0).min(256.0);
                 let is_launching = self.launching;
                 if is_launching {
                     let radius = 19.0;
-                    ui.rounded(content_x, btn_y, play_w, 46.0, radius, my3_accent_soft());
-                    ui.stroke_rounded(content_x, btn_y, play_w, 46.0, radius, 1.6, my3_accent());
+                    ui.rounded(hx, btn_y, play_w, 46.0, radius, my3_accent_soft());
+                    ui.stroke_rounded(hx, btn_y, play_w, 46.0, radius, 1.6, my3_accent());
                     let bar_w = (play_w - 28.0).max(40.0);
-                    let bar_x = content_x + 14.0;
+                    let bar_x = hx + 14.0;
                     let bar_y = btn_y + 34.0;
                     ui.rounded(bar_x, bar_y, bar_w, 5.0, 2.5, my3_track());
                     let sw = (bar_w * 0.36).clamp(24.0, bar_w);
@@ -1513,7 +1522,7 @@ impl Launcher {
                     ui.centered_fit(
                         Face::SemiBold,
                         15.0,
-                        [content_x + 12.0, btn_y + 4.0, play_w - 24.0, 26.0],
+                        [hx + 12.0, btn_y + 4.0, play_w - 24.0, 26.0],
                         my3_text(),
                         if installed {
                             "Starting Tube Launcher…"
@@ -1525,11 +1534,11 @@ impl Launcher {
                     button(
                         &mut ui,
                         &mut self.targets,
-                        [content_x, btn_y, play_w, 46.0],
+                        [hx, btn_y, play_w, 46.0],
                         if self.error.is_some() {
                             "Try again"
                         } else if installed {
-                            "Play Minecraft 26.3"
+                            "Start Playing"
                         } else {
                             "Set up Tube Launcher"
                         },
@@ -1537,15 +1546,77 @@ impl Launcher {
                         true,
                     );
                 }
-                if content_w > 390.0 && !is_launching {
+                if hero_w > 430.0 && !is_launching {
                     button(
                         &mut ui,
                         &mut self.targets,
-                        [content_x + play_w + 12.0, btn_y, 134.0, 46.0],
+                        [hx + play_w + 12.0, btn_y, 134.0, 46.0],
                         &format!("Profile {} v", self.catalog.config.profile + 1),
                         Action::Profile,
                         false,
                     );
+                }
+
+                // Quick Info card on the right.
+                if wide {
+                    let qx = content_x + hero_w + 12.0;
+                    let qw = 200.0;
+                    ui.rounded(qx, card_y, qw, card_h, 20.0, my3_surface());
+                    ui.border(qx, card_y, qw, card_h, 20.0, my3_border());
+                    ui.text(Face::SemiBold, 15.0, qx + 16.0, card_y + 14.0, my3_accent(), "Quick Info");
+                    let rows: [(&str, String); 3] = [
+                        ("Minecraft", "26.3".to_owned()),
+                        ("Launcher", "Version 1".to_owned()),
+                        (
+                            "Status",
+                            if installed {
+                                "Ready to Play".to_owned()
+                            } else {
+                                "Setup needed".to_owned()
+                            },
+                        ),
+                    ];
+                    for (i, (label, value)) in rows.iter().enumerate() {
+                        let ry = card_y + 44.0 + i as f32 * ((card_h - 56.0) / 3.0).min(48.0);
+                        ui.text(Face::Regular, 11.5, qx + 16.0, ry, my3_muted(), label);
+                        let fitted = ui.fit_text(Face::Medium, 14.0, value, qw - 48.0);
+                        ui.text(Face::Medium, 14.0, qx + 16.0, ry + 15.0, my3_text(), &fitted);
+                    }
+                    ui.rounded(
+                        qx + qw - 28.0,
+                        card_y + card_h - 34.0,
+                        10.0,
+                        10.0,
+                        5.0,
+                        if installed {
+                            color::hex(0x59D98E, 255)
+                        } else {
+                            my3_accent()
+                        },
+                    );
+                }
+
+                // Shortcut tiles under the card.
+                let tiles_y = card_y + card_h + 10.0;
+                let tile_h = 44.0;
+                if tiles_y + tile_h < h - 4.0 {
+                    let tiles: [(&str, Action); 4] = [
+                        ("Mods", Action::Page(Page::Mods)),
+                        ("Library", Action::Page(Page::Library)),
+                        ("Resource Packs", Action::Page(Page::Packs)),
+                        ("Shaders", Action::Page(Page::Shaders)),
+                    ];
+                    let tw = (content_w - 3.0 * 8.0) / 4.0;
+                    for (i, (name, action)) in tiles.into_iter().enumerate() {
+                        button(
+                            &mut ui,
+                            &mut self.targets,
+                            [content_x + i as f32 * (tw + 8.0), tiles_y, tw, tile_h],
+                            name,
+                            action,
+                            false,
+                        );
+                    }
                 }
             }
         } else if page == Page::Library {
