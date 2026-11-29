@@ -35,16 +35,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
-APPLICATION_ID = "io.github.skymc11mk.tube"
-LABEL = "Tube Launcher"
+APPLICATION_ID = "io.github.juanluci.starling"
+LABEL = "Starling"
 # --dev and --preview: an app of its own, installed beside the release (which a build signed with
 # another key cannot install over), with its own folder (StarlingActivity.sharedFolder: StarlingDev,
 # StarlingPreview) and its own sign-in and game files. Preview is what starling-client/starling's
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
-VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", "")}
+VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
 VERSION_NAME = "0.9.0"
-VERSION_CODE = 14
+# Tube Launcher: each CI build counts up, so one build installs over the last (same key, higher code).
+VERSION_CODE = 14 + int(os.environ.get("GITHUB_RUN_NUMBER", "0") or 0)
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
 PLATFORM = 36

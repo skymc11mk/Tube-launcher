@@ -2336,7 +2336,7 @@ impl Launcher {
             button(
                 ui,
                 &mut self.targets,
-                [content_x + i as f32 * (tab_w + 6.0), top - 8.0, tab_w, 30.0],
+                [content_x + i as f32 * (tab_w + 6.0), top - 2.0, tab_w, 30.0],
                 name,
                 Action::LibTab(i as u8),
                 lit == i,
@@ -2344,7 +2344,7 @@ impl Launcher {
         }
 
         // One line under the tabs: the world, or what the browse view is.
-        let mut y = top + 28.0;
+        let mut y = top + 34.0;
         if st.tab == 0 || browsing {
             let label = match st.worlds.get(st.world) {
                 Some(w) => format!("World: {}  (tap to change)", w.label),
@@ -2364,7 +2364,8 @@ impl Launcher {
 
         // How many rows fit between here and the bottom controls.
         let row_h = 38.0;
-        let bottom = h - 46.0;
+        // The launcher draws its own status line in the last 40 dp: keep clear of it.
+        let bottom = h - 84.0;
         let note_y = bottom - 20.0;
         let fit = (((note_y - 4.0) - y) / row_h).floor().max(1.0) as usize;
         tube_library::set_per_page(fit);
