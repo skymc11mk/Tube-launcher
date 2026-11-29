@@ -108,3 +108,33 @@ pub fn clear(game: &Path) {
         c.bg = None;
     });
 }
+
+/// The launcher's own artwork, shown when the player has not picked a picture.
+pub fn art() -> Rc<Bg> {
+    thread_local! {
+        static ART: RefCell<Option<Rc<Bg>>> = const { RefCell::new(None) };
+    }
+    ART.with(|a| {
+        let mut a = a.borrow_mut();
+        if a.is_none() {
+            let made = image::load_from_memory(include_bytes!("tube_assets/bg.jpg"))
+                .map(|img| {
+                    let rgba = img.to_rgba8();
+                    Bg {
+                        key: "tube-art".to_owned(),
+                        w: rgba.width(),
+                        h: rgba.height(),
+                        rgba: rgba.into_raw(),
+                    }
+                })
+                .unwrap_or(Bg {
+                    key: "tube-art-empty".to_owned(),
+                    w: 1,
+                    h: 1,
+                    rgba: vec![9, 6, 12, 255],
+                });
+            *a = Some(Rc::new(made));
+        }
+        a.clone().unwrap_or_else(|| unreachable!())
+    })
+}

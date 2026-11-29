@@ -1168,9 +1168,12 @@ impl Launcher {
         let active_th = crate::ha_launcher::client::ui_theme::active_theme();
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
         // The player's own background picture, under a dark veil so the text stays readable.
-        if let Some(bg) = tube_bg::current(&self.catalog.config.game_home(&self.home)) {
+        {
+            let custom = tube_bg::current(&self.catalog.config.game_home(&self.home));
+            let veil = if custom.is_some() { 190 } else { 150 };
+            let bg = custom.unwrap_or_else(tube_bg::art);
             ui.image(&bg.key, bg.w, bg.h, &bg.rgba, 0.0, 0.0, w, h);
-            ui.rounded(0.0, 0.0, w, h, 0.0, color::hex(0x09060C, 190));
+            ui.rounded(0.0, 0.0, w, h, 0.0, color::hex(0x09060C, veil));
         }
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
@@ -1481,7 +1484,7 @@ impl Launcher {
                 let hero_w = if wide { content_w - 212.0 } else { content_w };
                 let card_y = 66.0 + slide_y;
                 let card_h = (h - 150.0).clamp(150.0, 260.0);
-                ui.rounded(content_x, card_y, hero_w, card_h, 20.0, my3_surface());
+                ui.rounded(content_x, card_y, hero_w, card_h, 20.0, color::with_alpha(my3_surface(), 0.8));
                 ui.border(content_x, card_y, hero_w, card_h, 20.0, my3_accent());
                 // A band of the accent along the top of the card.
                 ui.rounded(content_x + 20.0, card_y, hero_w - 40.0, 3.0, 1.5, my3_accent());
@@ -1572,7 +1575,7 @@ impl Launcher {
                 if wide {
                     let qx = content_x + hero_w + 12.0;
                     let qw = 200.0;
-                    ui.rounded(qx, card_y, qw, card_h, 20.0, my3_surface());
+                    ui.rounded(qx, card_y, qw, card_h, 20.0, color::with_alpha(my3_surface(), 0.8));
                     ui.border(qx, card_y, qw, card_h, 20.0, my3_border());
                     ui.text(Face::SemiBold, 15.0, qx + 16.0, card_y + 14.0, my3_accent(), "Quick Info");
                     let rows: [(&str, String); 3] = [
