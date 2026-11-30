@@ -416,6 +416,7 @@ pub enum Page {
     Play,
     Mods,
     Library,
+    Tools,
     Packs,
     Shaders,
     Installed,
@@ -423,10 +424,11 @@ pub enum Page {
     Skins,
 }
 impl Page {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Play,
         Self::Mods,
         Self::Library,
+        Self::Tools,
         Self::Packs,
         Self::Shaders,
         Self::Installed,
@@ -438,6 +440,7 @@ impl Page {
             Self::Play => "Play",
             Self::Mods => "Mods",
             Self::Library => "Library",
+            Self::Tools => "Studio",
             Self::Packs => "Resource Pack",
             Self::Shaders => "Shaders",
             Self::Installed => "Installed",

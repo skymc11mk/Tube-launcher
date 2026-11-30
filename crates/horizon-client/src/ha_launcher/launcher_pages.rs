@@ -13,6 +13,10 @@ mod tube_library;
 mod tube_net;
 #[path = "tube_bg.rs"]
 mod tube_bg;
+#[path = "tube_tools.rs"]
+mod tube_tools;
+#[path = "tube_mods.rs"]
+mod tube_mods;
 use crate::ha_launcher::game::Renderer;
 use std::sync::atomic::Ordering;
 use winit::{
@@ -313,6 +317,13 @@ pub(super) enum Action {
     LibInstallPack(usize),
     LibBgPick,
     LibBgClear,
+    ToolTab(u8),
+    ToolAct(usize),
+    ToolAct2(usize),
+    ToolBack,
+    ToolPage(bool),
+    ToolWorld,
+    ToolNew,
     SignOut,
     LoginLink,
     CloseLogin,
@@ -827,6 +838,7 @@ fn page_icon(page: Page) -> Icon {
         Page::Settings => Icon::Settings,
         Page::Skins => Icon::Installed,
         Page::Library => Icon::Installed,
+        Page::Tools => Icon::Mods,
     }
 }
 
@@ -1287,7 +1299,7 @@ impl Launcher {
             my3_border(),
         );
         let nav_start_y = 62.0;
-        let nav_step = ((h - nav_start_y - 14.0) / 7.0).clamp(34.0, 48.0);
+        let nav_step = ((h - nav_start_y - 14.0) / 8.0).clamp(34.0, 48.0);
         let nav_h = (nav_step - 5.0).clamp(32.0, 41.0);
         let selected_idx = Page::ALL
             .iter()
@@ -1653,6 +1665,8 @@ impl Launcher {
                     }
                 }
             }
+        } else if page == Page::Tools {
+            self.draw_tools(&mut ui, content_x, content_w, h, 62.0 + slide_y);
         } else if page == Page::Library {
             self.draw_library(&mut ui, content_x, content_w, h, 62.0 + slide_y);
         } else if page == Page::Skins {
@@ -2325,6 +2339,125 @@ impl Launcher {
 
     /// Tube Launcher library: data packs (per world), worlds and modpack files, each with a
     /// switch, plus in-app data pack downloads from Modrinth.
+    fn draw_tools(&mut self, ui: &mut Ui, content_x: f32, content_w: f32, h: f32, top: f32) {
+        let game = self.catalog.config.game_home(&self.home);
+        let st = tube_mods::snapshot(&game);
+        let tabs = ["Studio", "Loadouts", "Radar", "Restore"];
+        let tab_w = ((content_w - 18.0) / 4.0).max(60.0);
+        for (i, name) in tabs.iter().enumerate() {
+            button(
+                ui,
+                &mut self.targets,
+                [content_x + i as f32 * (tab_w + 6.0), top - 2.0, tab_w, 30.0],
+                name,
+                Action::ToolTab(i as u8),
+                st.tab as usize == i,
+            );
+        }
+        let bottom = h - 84.0;
+        let note_y = bottom - 20.0;
+        let mut y = top + 34.0;
+        let note = if st.note.is_empty() { self.catalog.status.clone() } else { st.note.clone() };
+        let fitted = ui.fit_text(Face::Regular, 12.0, &note, content_w);
+        ui.text(Face::Regular, 12.0, content_x, note_y, my3_muted(), &fitted);
+
+        // Detail view of one mod: facts and a gallery of its pictures.
+        if let (0, Some(m)) = (st.tab, st.open.and_then(|i| st.mods.get(i))) {
+            let kinds = tube_tools::kind_counts(&m.assets);
+            let lines = [
+                format!("{} {}   id: {}", m.name, m.version, m.id),
+                format!("{} KiB   {}", m.size.div_ceil(1024), if m.enabled { "ON" } else { "OFF" }),
+                format!(
+                    "textures {}, models {}, lang {}, sounds {}, other {}",
+                    kinds[0], kinds[1], kinds[2], kinds[3], kinds[4]
+                ),
+                if m.deps.is_empty() {
+                    "Needs: nothing".to_owned()
+                } else {
+                    format!("Needs: {}", m.deps.join(", "))
+                },
+            ];
+            for line in lines {
+                let fitted = ui.fit_text(Face::Medium, 13.0, &line, content_w);
+                ui.text(Face::Medium, 13.0, content_x, y, my3_text(), &fitted);
+                y += 20.0;
+            }
+            y += 6.0;
+            let cell = 72.0;
+            let per_row = ((content_w / (cell + 8.0)).floor() as usize).max(1);
+            for (n, pv) in st.previews.iter().enumerate() {
+                let (cx, cy) = (content_x + (n % per_row) as f32 * (cell + 8.0), y + (n / per_row) as f32 * (cell + 8.0));
+                if cy + cell > note_y - 4.0 {
+                    break;
+                }
+                ui.rounded(cx, cy, cell, cell, 8.0, my3_surface());
+                ui.image(&pv.key, pv.w, pv.h, &pv.rgba, cx + 4.0, cy + 4.0, cell - 8.0, cell - 8.0);
+            }
+            if st.previews.is_empty() {
+                ui.text(Face::Regular, 13.0, content_x, y, my3_muted(), "No pictures inside this mod.");
+            }
+            button(ui, &mut self.targets, [content_x, bottom, 120.0, 34.0], "Back", Action::ToolBack, false);
+            return;
+        }
+
+        if st.tab == 3 {
+            let label = match st.worlds.get(st.world) {
+                Some(w) => format!("World: {w}  (tap to change)"),
+                None => "No worlds yet.".to_owned(),
+            };
+            let fitted = ui.fit_text(Face::Medium, 13.0, &label, content_w - 24.0);
+            button(ui, &mut self.targets, [content_x, y, content_w, 28.0], &fitted, Action::ToolWorld, false);
+            y += 36.0;
+        }
+        let row_h = 38.0;
+        let fit = (((note_y - 4.0) - y) / row_h).floor().max(1.0) as usize;
+        tube_mods::set_per_page(fit);
+        if st.rows.is_empty() {
+            ui.text(Face::Regular, 13.0, content_x, y + 6.0, my3_muted(), "Nothing here yet.");
+        }
+        let first = st.page * fit;
+        for (n, row) in st.rows.iter().enumerate().skip(first).take(fit) {
+            ui.rounded(content_x, y, content_w, row_h - 6.0, 12.0, my3_surface());
+            ui.border(content_x, y, content_w, row_h - 6.0, 12.0, my3_border());
+            let right = match st.tab {
+                0 => 190.0,
+                1 => 190.0,
+                3 => 100.0,
+                _ => 12.0,
+            };
+            let col = if row.warn { color::hex(0xFFB020, 255) } else if row.on == Some(false) { my3_muted() } else { my3_text() };
+            let fitted = ui.fit_text(Face::Medium, 13.5, &row.title, content_w - right - 12.0);
+            ui.text(Face::Medium, 13.5, content_x + 12.0, y + 7.0, col, &fitted);
+            let bx = content_x + content_w - 90.0;
+            match st.tab {
+                0 => {
+                    button(ui, &mut self.targets, [bx, y + 2.0, 80.0, 26.0], if row.on == Some(true) { "ON" } else { "OFF" }, Action::ToolAct2(n), row.on == Some(true));
+                    button(ui, &mut self.targets, [bx - 88.0, y + 2.0, 80.0, 26.0], "View", Action::ToolAct(n), true);
+                }
+                1 => {
+                    button(ui, &mut self.targets, [bx, y + 2.0, 80.0, 26.0], "Save", Action::ToolAct2(n), false);
+                    button(ui, &mut self.targets, [bx - 88.0, y + 2.0, 80.0, 26.0], "Apply", Action::ToolAct(n), true);
+                }
+                3 => {
+                    button(ui, &mut self.targets, [bx, y + 2.0, 80.0, 26.0], "Restore", Action::ToolAct(n), true);
+                }
+                _ => {}
+            }
+            y += row_h;
+        }
+        let mut items: Vec<(&str, Action, bool)> = Vec::new();
+        if st.tab == 3 {
+            items.push(("New point", Action::ToolNew, true));
+        }
+        items.push(("Prev", Action::ToolPage(false), false));
+        items.push(("Next", Action::ToolPage(true), false));
+        let count = items.len() as f32;
+        let bw = ((content_w - 6.0 * (count - 1.0)) / count).max(50.0);
+        for (i, (name, action, accent)) in items.into_iter().enumerate() {
+            button(ui, &mut self.targets, [content_x + i as f32 * (bw + 6.0), bottom, bw, 34.0], name, action, accent);
+        }
+    }
+
     fn draw_library(&mut self, ui: &mut Ui, content_x: f32, content_w: f32, h: f32, top: f32) {
         let game = self.catalog.config.game_home(&self.home);
         let st = tube_library::snapshot(&game);
@@ -5111,7 +5244,7 @@ impl Launcher {
                 ui.set_clip(None);
             }
             SettingsCategory::Controls => {
-                let count = 26;
+                let count = 27;
                 let max_scroll = (74.0 + count as f32 * step_y - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
@@ -5196,7 +5329,7 @@ impl Launcher {
                 let invert_y_active = opts.invert_y || touch_cfg.invert_y;
                 let sprint_latch_active = opts.toggle_sprint || touch_cfg.sprint_toggle;
 
-                let rows: [(&str, &str, SettingControl<'_>); 27] = [
+                let rows: [(&str, &str, SettingControl<'_>); 28] = [
                     (
                         "LAYOUT EDITOR & PRESET PROFILES",
                         "Visual HUD canvas editor, multi-profile switcher, duplication & JSON export",
@@ -5254,6 +5387,11 @@ impl Launcher {
                         "Export Active Control Preset",
                         "Export current layout JSON to Horizon Reports & controls folder",
                         SettingControl::Button("Export JSON", Action::ExportControlProfile, false),
+                    ),
+                    (
+                        "Import Control Preset",
+                        "Pick a .json control layout made by someone else; it is copied into your controls folder",
+                        SettingControl::Button("Import JSON", Action::ImportControlProfile, true),
                     ),
                     (
                         "CAMERA LOOK & AIMING SENSITIVITY",
@@ -6155,19 +6293,17 @@ impl Launcher {
                 let touch = crate::ha_launcher::client::touch::Settings::load_from(
                     &game_home.join("horizon-touch.json"),
                 );
-                let _ = std::fs::create_dir_all(
-                    game_home
-                        .join("controls")
-                        .join(touch.control_style.storage_subdir()),
-                );
-                let _ = crate::ha_launcher::platform::open_documents(
-                    crate::ha_launcher::document_store::ROOT,
-                );
-                self.catalog.status = format!(
-                    "Place any .json preset file in controls/{}/ and select it under {} Preset Selector.",
-                    touch.control_style.storage_subdir(),
-                    touch.control_style.label()
-                );
+                let dir = game_home.join(touch.control_style.storage_subdir());
+                let _ = std::fs::create_dir_all(&dir);
+                match crate::ha_launcher::documents::begin_into_dir(dir) {
+                    Ok(()) => {
+                        self.catalog.status = format!(
+                            "Choose a {} .json layout. Then pick it under Preset Selector.",
+                            touch.control_style.label()
+                        );
+                    }
+                    Err(e) => self.catalog.status = e,
+                }
             }
             Some(Action::MouseSensDelta(delta)) => {
                 self.modify_game_settings(|s| {
@@ -6378,6 +6514,13 @@ impl Launcher {
                 self.catalog.remove_local(&self.home);
                 self.chooser = None;
             }
+            Some(Action::ToolTab(t)) => tube_mods::set_tab(t),
+            Some(Action::ToolAct(i)) => tube_mods::act(&self.catalog.config.game_home(&self.home), i, false),
+            Some(Action::ToolAct2(i)) => tube_mods::act(&self.catalog.config.game_home(&self.home), i, true),
+            Some(Action::ToolBack) => tube_mods::back(),
+            Some(Action::ToolPage(f)) => tube_mods::turn_page(f),
+            Some(Action::ToolWorld) => tube_mods::next_world(),
+            Some(Action::ToolNew) => tube_mods::create_restore(&self.catalog.config.game_home(&self.home)),
             Some(Action::LibTab(t)) => tube_library::set_tab(t),
             Some(Action::LibWorld) => tube_library::next_world(),
             Some(Action::LibPage(forward)) => {
@@ -6579,6 +6722,9 @@ impl Launcher {
                 }
                 if page == Page::Library {
                     tube_library::mark_dirty();
+                }
+                if page == Page::Tools {
+                    tube_mods::mark_dirty();
                 }
                 self.catalog.editing = None;
                 self.catalog.project_modal = None;
