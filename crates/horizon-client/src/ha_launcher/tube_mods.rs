@@ -104,9 +104,10 @@ fn read_mod(path: &Path, file: &str, size: u64, on: &ModList) -> Option<ModInfo>
         .unwrap_or_default();
     let assets: Vec<String> = archive
         .file_names()
+        .filter_map(Result::ok)
+        .map(|n| n.into_owned())
         .filter(|n| n.starts_with("assets/") && !n.ends_with('/'))
         .take(20_000)
-        .map(str::to_owned)
         .collect();
     let enabled = on.enabled.contains(&id) && !on.disabled.contains(&id);
     Some(ModInfo {

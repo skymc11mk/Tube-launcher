@@ -317,6 +317,7 @@ pub(super) enum Action {
     LibInstallPack(usize),
     LibBgPick,
     LibBgClear,
+    OpenLink(u8),
     ToolTab(u8),
     ToolAct(usize),
     ToolAct2(usize),
@@ -1662,6 +1663,23 @@ impl Launcher {
                             action,
                             false,
                         );
+                    }
+                    // Links: YouTube, Discord and GitHub.
+                    let links_y = tiles_y + tile_h + 8.0;
+                    if links_y + 34.0 < h - 44.0 {
+                        let links: [(&str, u8); 3] =
+                            [("YouTube", 0), ("Discord", 1), ("GitHub", 2)];
+                        let lw = (content_w - 2.0 * 8.0) / 3.0;
+                        for (i, (name, n)) in links.into_iter().enumerate() {
+                            button(
+                                &mut ui,
+                                &mut self.targets,
+                                [content_x + i as f32 * (lw + 8.0), links_y, lw, 34.0],
+                                name,
+                                Action::OpenLink(n),
+                                false,
+                            );
+                        }
                     }
                 }
             }
@@ -6513,6 +6531,19 @@ impl Launcher {
             Some(Action::ConfirmDeleteLocal) => {
                 self.catalog.remove_local(&self.home);
                 self.chooser = None;
+            }
+            Some(Action::OpenLink(n)) => {
+                let url = match n {
+                    0 => "https://www.youtube.com/@sky_55m",
+                    1 => "https://discord.gg/azyT6dNJb",
+                    _ => "https://github.com/skymc11mk/Tube-launcher",
+                };
+                self.catalog.status = if crate::ha_launcher::platform::open_url(url) {
+                    "Opened in your browser."
+                } else {
+                    "No browser available to open the link."
+                }
+                .into();
             }
             Some(Action::ToolTab(t)) => tube_mods::set_tab(t),
             Some(Action::ToolAct(i)) => tube_mods::act(&self.catalog.config.game_home(&self.home), i, false),
