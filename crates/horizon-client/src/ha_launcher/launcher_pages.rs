@@ -17,6 +17,8 @@ mod tube_bg;
 mod tube_tools;
 #[path = "tube_mods.rs"]
 mod tube_mods;
+#[path = "tube_video.rs"]
+mod tube_video;
 use crate::ha_launcher::game::Renderer;
 use std::sync::atomic::Ordering;
 use winit::{
@@ -318,6 +320,8 @@ pub(super) enum Action {
     LibBgPick,
     LibBgClear,
     OpenLink(u8),
+    VideoReset,
+    VideoOptimize,
     ToolTab(u8),
     ToolAct(usize),
     ToolAct2(usize),
@@ -1242,6 +1246,11 @@ impl Launcher {
             my3_muted(),
             &fitted_version,
         );
+        let version_w = ui.measure(Face::Regular, 11.0, &fitted_version);
+        let credit_x = 20.0 + version_w + 8.0;
+        if credit_x + 100.0 < 20.0 + brand_w {
+            ui.text(Face::Regular, 9.5, credit_x, 32.0, my3_muted(), "Made by Sky + Claude");
+        }
 
         // Top-right Account Selector Pill with circular avatar head, username, and chevron.
         ui.rounded(pill_x, pill_y, pill_w, pill_h, pill_h * 0.5, my3_surface());
@@ -1300,8 +1309,8 @@ impl Launcher {
             my3_border(),
         );
         let nav_start_y = 62.0;
-        let nav_step = ((h - nav_start_y - 14.0) / 8.0).clamp(34.0, 48.0);
-        let nav_h = (nav_step - 5.0).clamp(32.0, 41.0);
+        let nav_step = ((h - nav_start_y - 8.0) / 9.0).clamp(24.0, 48.0);
+        let nav_h = (nav_step - 3.0).clamp(21.0, 41.0);
         let selected_idx = Page::ALL
             .iter()
             .position(|p| *p == self.catalog.page)
@@ -4458,6 +4467,16 @@ impl Launcher {
                         SettingControl::Button(&renderer_str, Action::Renderer, true),
                     ),
                     (
+                        "Reset video settings",
+                        "Gives every video option back to Minecraft's own defaults, then you can change them again",
+                        SettingControl::Button("Reset", Action::VideoReset, false),
+                    ),
+                    (
+                        "Optimize for this phone",
+                        "Reads this phone's cores and memory and sets distance, FPS, particles and shadows to suit it",
+                        SettingControl::Button("Optimize", Action::VideoOptimize, true),
+                    ),
+                    (
                         "Client resolution scale",
                         "3D framebuffer resolution percentage (also adjustable live in-game via Floating Menu)",
                         if self.catalog.editing == Some("render_scale") {
@@ -6531,6 +6550,14 @@ impl Launcher {
             Some(Action::ConfirmDeleteLocal) => {
                 self.catalog.remove_local(&self.home);
                 self.chooser = None;
+            }
+            Some(Action::VideoReset) => {
+                let game = self.catalog.config.game_home(&self.home);
+                self.catalog.status = tube_video::reset(&game);
+            }
+            Some(Action::VideoOptimize) => {
+                let game = self.catalog.config.game_home(&self.home);
+                self.catalog.status = tube_video::optimize(&game);
             }
             Some(Action::OpenLink(n)) => {
                 let url = match n {

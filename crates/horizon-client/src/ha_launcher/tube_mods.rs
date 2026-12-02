@@ -31,7 +31,7 @@ pub struct State {
     pub open: Option<usize>,
     pub note: String,
     pub dirty: bool,
-    pub mods: Vec<ModInfo>,
+    pub mods: Rc<Vec<ModInfo>>,
     pub rows: Vec<Row>,
     pub loadouts: Vec<(String, Vec<String>)>,
     pub restores: Vec<tube_tools::Restore>,
@@ -167,7 +167,7 @@ fn load_previews(game: &Path, info: &ModInfo) -> Vec<Preview> {
 }
 
 fn reload(s: &mut State, game: &Path) {
-    s.mods = scan(game);
+    s.mods = Rc::new(scan(game));
     s.loadouts = std::fs::read_to_string(game.join(LOADOUTS))
         .map(|t| tube_tools::parse_loadouts(&t))
         .unwrap_or_default();
