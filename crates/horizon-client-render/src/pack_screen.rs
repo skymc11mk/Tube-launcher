@@ -38,7 +38,7 @@ fn phone_game_folder() -> Option<std::path::PathBuf> {
     shared.then(|| std::env::current_dir().unwrap_or_default())
 }
 /// `drop_info` on a phone, for the game's folder. It differs between the builds (Starling,
-/// StarlingPreview, StarlingDev): shown from the storage's root, as a file manager does.
+/// TubeLauncher, StarlingDev): shown from the storage's root, as a file manager does.
 fn phone_drop_info(data: bool, folder: Option<&std::path::Path>) -> String {
     let Some(folder) = folder else {
         return "In the app's own files: Open Pack Folder to reach them".into();
@@ -2493,12 +2493,12 @@ mod catalog_button_tests {
             "Put packs in Starling/resourcepacks"
         );
         assert_eq!(
-            info(false, "/storage/emulated/0/StarlingPreview"),
-            "Put packs in StarlingPreview/resourcepacks"
+            info(false, "/storage/emulated/0/TubeLauncher"),
+            "Put packs in TubeLauncher/resourcepacks"
         );
         assert_eq!(
-            info(true, "/storage/emulated/0/StarlingPreview"),
-            "Put data packs in StarlingPreview/datapacks, mods in StarlingPreview/horizon-mods"
+            info(true, "/storage/emulated/0/TubeLauncher"),
+            "Put data packs in TubeLauncher/datapacks, mods in TubeLauncher/horizon-mods"
         );
         // Another user's storage: the whole path, the root isn't what a file manager opens on.
         assert_eq!(

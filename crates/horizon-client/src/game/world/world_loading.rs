@@ -1288,13 +1288,21 @@ pub(super) fn make_streaming(
             .map(|stem| horizon_client::scoreboard::tag_to_json(&stem));
         let regions = horizon_client::save::biome_regions::layout(world_root, dim.id())
             .map_err(|e| format!("Failed to read the world's biome regions: {e}"))?;
-        let mut inner = VanillaTerrain::for_world_with_settings(terrain_resources, &overrides, seed, preset, dim.id(), structures, saved_stem.as_ref(), regions).map_err(|e| {
-                if overrides.is_empty() {
+        let built = VanillaTerrain::for_world_with_settings(terrain_resources, &overrides, seed, preset, dim.id(), structures, saved_stem.as_ref(), regions.clone());
+        let mut inner = match built {
+            Ok(inner) => inner,
+            Err(e) if !overrides.is_empty() => {
+                // A data pack's world generation this version cannot read must not stop the world:
+                // load it with vanilla generation and say so (Tube Launcher 1.0.1).
+                log::error!("Horizon: the data packs' world generation was ignored: {e}");
+                VanillaTerrain::for_world_with_settings(terrain_resources, &horizon_world::worldgen::overrides::WorldgenOverrides::default(), seed, preset, dim.id(), structures, saved_stem.as_ref(), regions).map_err(|e| {
                     format!("{e}\nPrepare the worldgen bundle with the launcher, or: horizon-prepare --prepare")
-                } else {
-                    format!("{e}\nThe world's data packs change its world generation: one of them may not be made for this version")
-                }
-            })?;
+                })?
+            }
+            Err(e) => {
+                return Err(format!("{e}\nPrepare the worldgen bundle with the launcher, or: horizon-prepare --prepare").into());
+            }
+        };
         inner.add_mod_signs(res.facts());
         register_sea_level(inner.sea_level());
         let inner = Arc::new(inner);

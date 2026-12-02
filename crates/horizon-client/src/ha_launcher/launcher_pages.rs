@@ -1233,7 +1233,7 @@ impl Launcher {
         ui.text(Face::SemiBold, 18.0, 20.0, 9.0, my3_text(), "Tube ");
         let tube_w = ui.measure(Face::SemiBold, 18.0, "Tube ");
         ui.text(Face::SemiBold, 18.0, 20.0 + tube_w, 9.0, my3_accent(), "Launcher");
-        let fitted_version = ui.fit_text(Face::Regular, 11.0, "Version 1", brand_w);
+        let fitted_version = ui.fit_text(Face::Regular, 11.0, "Version 1.0.1", brand_w);
         ui.text(
             Face::Regular,
             11.0,
@@ -1593,7 +1593,7 @@ impl Launcher {
                     ui.text(Face::SemiBold, 15.0, qx + 16.0, card_y + 14.0, my3_accent(), "Quick Info");
                     let rows: [(&str, String); 3] = [
                         ("Minecraft", "26.3".to_owned()),
-                        ("Launcher", "Version 1".to_owned()),
+                        ("Launcher", "Version 1.0.1".to_owned()),
                         (
                             "Status",
                             if installed {

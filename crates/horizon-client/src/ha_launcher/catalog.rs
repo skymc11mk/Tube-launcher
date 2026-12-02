@@ -1854,7 +1854,7 @@ impl Catalog {
                     std::fs::copy(&destination, destination.with_extension("hmod.previous"))
                         .map_err(|e| e.to_string())?;
                 }
-                std::fs::rename(&stage, destination).map_err(|e| e.to_string())?;
+                crate::ha_launcher::documents::move_file(&stage, &destination).map_err(|e| e.to_string())?;
                 *progress.lock().unwrap_or_else(|e| e.into_inner()) = 1.0;
                 Ok(Reply::Done(
                     format!(
@@ -2331,7 +2331,7 @@ fn install_modrinth_jar_fallback(
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    std::fs::rename(&downloaded, &target).map_err(|e| e.to_string())?;
+    crate::ha_launcher::documents::move_file(&downloaded, &target).map_err(|e| e.to_string())?;
     browser::java::set_enabled(home, &slug, true)?;
     let (algo, hash) = file.checksum().unwrap_or(("SHA-1", ""));
     let mut installed = Installed::load(home);

@@ -99,7 +99,7 @@ pub fn install(
         }
         let (algo, hash) = file.checksum().ok_or("The source supplies no checksum")?;
         if replacing {
-            fs::rename(&path, &target).map_err(|e| e.to_string())?;
+            crate::ha_launcher::documents::move_file(&path, &target).map_err(|e| e.to_string())?;
         } else {
             // Do not replace a file created during the download by an importer/Files.
             // Android's app-data SELinux policy forbids hard links. Reserve the

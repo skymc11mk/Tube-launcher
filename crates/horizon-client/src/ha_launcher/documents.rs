@@ -454,7 +454,7 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
                 false,
             );
         } else {
-            std::fs::rename(&staged, &target)?;
+            move_file(&staged, &target)?;
             imported(
                 format!(
                     "Imported {} into {}. Enable it in game settings.",
@@ -529,7 +529,7 @@ pub fn resolve(choice: Choice) {
                 }
             }
         }
-        std::fs::rename(&c.staged, &c.target)?;
+        move_file(&c.staged, &c.target)?;
         Ok(())
     })();
     match result {
@@ -716,4 +716,15 @@ pub fn handle_event(event: &winit::event::WindowEvent) -> bool {
         }
         _ => false,
     }
+}
+
+/// Moves a file: a rename, or a copy and delete when the two folders are on different drives
+/// (the app's cache and the shared storage, "Cross-device link", os error 18).
+pub(crate) fn move_file(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    if std::fs::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    std::fs::copy(from, to)?;
+    let _ = std::fs::remove_file(from);
+    Ok(())
 }
