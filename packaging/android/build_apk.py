@@ -43,7 +43,7 @@ LABEL = "Tube Launcher"
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", "")}
-VERSION_NAME = "1.0.1"
+VERSION_NAME = "1.0.2"
 # Tube Launcher: each CI build counts up, so one build installs over the last (same key, higher code).
 VERSION_CODE = 14 + int(os.environ.get("GITHUB_RUN_NUMBER", "0") or 0)
 MIN_SDK = 26  # AAudio (cpal)
