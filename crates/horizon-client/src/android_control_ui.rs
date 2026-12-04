@@ -54,20 +54,23 @@ pub mod hub_mods {
             let mut manifest = archive.by_name("horizon-mod.toml").ok()?;
             (&mut manifest).take(1 << 20).read_to_string(&mut text).ok()?;
         }
-        let table: toml::Table = toml::from_str(&text).ok()?;
         let stem = file.strip_suffix(".hmod").unwrap_or(file).to_owned();
-        let id = table
-            .get("id")
-            .and_then(|v| v.as_str())
-            .map(str::to_owned)
-            .unwrap_or(stem);
-        let name = table
-            .get("name")
-            .and_then(|v| v.as_str())
-            .map(str::to_owned)
-            .unwrap_or_else(|| id.clone());
+        let id = field(&text, "id").unwrap_or(stem);
+        let name = field(&text, "name").unwrap_or_else(|| id.clone());
         let on = list.enabled.contains(&id) && !list.disabled.contains(&id);
         Some(Row { id, name, on })
+    }
+
+    /// The first `key = "value"` line of a manifest, without the quotes.
+    fn field(text: &str, key: &str) -> Option<String> {
+        text.lines().find_map(|line| {
+            let (k, v) = line.split_once('=')?;
+            if k.trim() != key {
+                return None;
+            }
+            let v = v.trim().trim_matches(|c| c == '"' || c == '\'');
+            (!v.is_empty()).then(|| v.to_owned())
+        })
     }
 
     /// Flips mod `id`; the game reads the list again at its next start.
