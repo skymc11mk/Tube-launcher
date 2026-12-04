@@ -13,6 +13,78 @@ use std::{
 };
 use winit::{event::TouchPhase, keyboard::KeyCode};
 
+/// Tube Launcher: the installed `.hmod` packages as the control hub's Mods tab lists them, and
+/// the on/off line each keeps in `horizon-mods.txt` (the launcher's Studio writes the same one).
+pub mod hub_mods {
+    use std::io::Read;
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Row {
+        pub id: String,
+        pub name: String,
+        pub on: bool,
+    }
+
+    /// Every `.hmod` in the game folder's `horizon-mods`, by name.
+    pub fn scan() -> Vec<Row> {
+        let game = crate::logging::game_home();
+        let list = crate::mod_list::ModList::load(&game);
+        let mut out = Vec::new();
+        let Ok(read) = std::fs::read_dir(game.join("horizon-mods")) else {
+            return out;
+        };
+        for entry in read.flatten() {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            if !file.to_ascii_lowercase().ends_with(".hmod") {
+                continue;
+            }
+            let Some(row) = read_row(&entry.path(), &file, &list) else {
+                continue;
+            };
+            out.push(row);
+        }
+        out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        out
+    }
+
+    fn read_row(path: &std::path::Path, file: &str, list: &crate::mod_list::ModList) -> Option<Row> {
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+        let mut text = String::new();
+        {
+            let mut manifest = archive.by_name("horizon-mod.toml").ok()?;
+            (&mut manifest).take(1 << 20).read_to_string(&mut text).ok()?;
+        }
+        let table: toml::Table = toml::from_str(&text).ok()?;
+        let stem = file.strip_suffix(".hmod").unwrap_or(file).to_owned();
+        let id = table
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned)
+            .unwrap_or(stem);
+        let name = table
+            .get("name")
+            .and_then(|v| v.as_str())
+            .map(str::to_owned)
+            .unwrap_or_else(|| id.clone());
+        let on = list.enabled.contains(&id) && !list.disabled.contains(&id);
+        Some(Row { id, name, on })
+    }
+
+    /// Flips mod `id`; the game reads the list again at its next start.
+    pub fn toggle(id: &str) {
+        let game = crate::logging::game_home();
+        let mut list = crate::mod_list::ModList::load(&game);
+        if list.enabled.contains(id) && !list.disabled.contains(id) {
+            list.enabled.remove(id);
+            list.disabled.insert(id.to_owned());
+        } else {
+            list.disabled.remove(id);
+            list.enabled.insert(id.to_owned());
+        }
+        list.save(&game);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PresetDialogState {
     pub is_copy: bool,
@@ -33,6 +105,8 @@ pub struct TouchUi {
     pub floating_menu: bool,
     pub floating_drag: Option<(u64, [f32; 2], bool)>,
     pub hub_tab: u8,
+    /// The Mods tab's rows, read when the tab opens and after each switch.
+    pub mods_cache: std::cell::RefCell<Vec<hub_mods::Row>>,
     pub hub_scroll: f32,
     pub hub_max_scroll: Cell<f32>,
     pub hub_scroll_drag: Option<(u64, f32, f32, bool)>,
@@ -106,6 +180,7 @@ impl Default for TouchUi {
             floating_menu: false,
             floating_drag: None,
             hub_tab: 0,
+            mods_cache: std::cell::RefCell::new(Vec::new()),
             hub_scroll: 0.0,
             hub_max_scroll: Cell::new(0.0),
             hub_scroll_drag: None,
@@ -2351,11 +2426,14 @@ impl TouchUi {
 
             // Left Sidebar Category Tabs (Recommended, Controls, Aiming, Buttons, Advanced)
             let tab_start_y = dy + 54.0;
-            for ti in 0..5u8 {
-                let ty = tab_start_y + ti as f32 * 39.0;
-                if inside([dx + 10.0, ty, side_w - 16.0, 35.0]) {
+            for ti in 0..6u8 {
+                let ty = tab_start_y + ti as f32 * 35.0;
+                if inside([dx + 10.0, ty, side_w - 16.0, 32.0]) {
                     if self.hub_tab != ti {
                         self.hub_tab = ti;
+                        if ti == 5 {
+                            *self.mods_cache.borrow_mut() = hub_mods::scan();
+                        }
                         self.hub_scroll = 0.0;
                         self.tab_anim.set(0.0);
                         self.last_anim_tick.set(None);
@@ -2690,6 +2768,17 @@ impl TouchUi {
                     return Some(InGameMenuAction::ToggleInventoryControls);
                 }
             }
+            5 => {
+                // Tab 5: Mods, one row each, switched on release.
+                let rows = self.mods_cache.borrow().clone();
+                for (i, r) in rows.iter().enumerate() {
+                    if inside([cx, body_y + 18.0 + i as f32 * 54.0, cw, 46.0]) {
+                        hub_mods::toggle(&r.id);
+                        *self.mods_cache.borrow_mut() = hub_mods::scan();
+                        return Some(InGameMenuAction::Close);
+                    }
+                }
+            }
             _ => {
                 // Tab 3: Advanced & Quick Actions
                 let row_h = 46.0;
@@ -2958,18 +3047,19 @@ impl TouchUi {
         ui.centered_fit(Face::SemiBold, 11.0, done_r, text_c, "Done");
 
         // Left Sidebar Navigation Tabs (Recommended, Controls, Aiming, Buttons, Advanced)
-        let tabs: [(Icon, &str); 5] = [
+        let tabs: [(Icon, &str); 6] = [
             (Icon::HorizonLogo, "Recommended"),
             (Icon::Gamepad, "Controls"),
             (Icon::Crosshair, "Aiming"),
             (Icon::MicrosoftGrid, "Buttons"),
             (Icon::Flask, "Advanced"),
+            (Icon::Mods, "Mods"),
         ];
         let tab_start_y = dy + 54.0;
         for (ti, (ic, lbl)) in tabs.into_iter().enumerate() {
-            let ty = tab_start_y + ti as f32 * 39.0;
+            let ty = tab_start_y + ti as f32 * 35.0;
             let active = self.hub_tab == ti as u8;
-            let tr = [dx + 10.0, ty, side_w - 18.0, 34.0];
+            let tr = [dx + 10.0, ty, side_w - 18.0, 31.0];
             if active {
                 ui.rounded(tr[0], tr[1], tr[2], tr[3], 10.0, accent);
                 ui.rounded(tr[0] - 4.0, tr[1] + 7.0, 3.0, 20.0, 1.5, accent_hi);
@@ -2993,6 +3083,7 @@ impl TouchUi {
             1 => 430.0,
             2 => 470.0,
             3 => 350.0,
+            5 => 40.0 + 54.0 * self.mods_cache.borrow().len() as f32,
             _ => 340.0,
         };
         let max_scroll = (content_height - body_h).max(0.0);
@@ -3819,6 +3910,38 @@ impl TouchUi {
                     Some(settings.inventory_controls),
                     None,
                 );
+            }
+            5 => {
+                // Tab 5: Mods, the installed packages with their switches.
+                ui.text(
+                    Face::SemiBold,
+                    10.2,
+                    cx,
+                    body_y,
+                    muted_c,
+                    "INSTALLED MODS - CHANGES APPLY AT THE NEXT START",
+                );
+                let rows = self.mods_cache.borrow();
+                if rows.is_empty() {
+                    ui.text(
+                        Face::Regular,
+                        10.0,
+                        cx,
+                        body_y + 24.0,
+                        muted_c,
+                        "No mods installed. Add .hmod files from the launcher's Mods page.",
+                    );
+                }
+                for (i, r) in rows.iter().enumerate() {
+                    draw_toggle_row(
+                        &mut ui,
+                        body_y + 18.0 + i as f32 * 54.0,
+                        &r.name,
+                        &r.id,
+                        Some(r.on),
+                        None,
+                    );
+                }
             }
             _ => {
                 // Tab 3: Advanced & Quick Actions

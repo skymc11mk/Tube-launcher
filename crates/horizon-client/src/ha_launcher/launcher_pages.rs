@@ -839,11 +839,11 @@ fn page_icon(page: Page) -> Icon {
         Page::Mods => Icon::Mods,
         Page::Packs => Icon::Packs,
         Page::Shaders => Icon::Shaders,
-        Page::Installed => Icon::Installed,
+        Page::Installed => Icon::Box,
         Page::Settings => Icon::Settings,
-        Page::Skins => Icon::Installed,
-        Page::Library => Icon::Installed,
-        Page::Tools => Icon::Mods,
+        Page::Skins => Icon::Person,
+        Page::Library => Icon::Books,
+        Page::Tools => Icon::Studio,
     }
 }
 

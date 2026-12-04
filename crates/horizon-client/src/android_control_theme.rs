@@ -134,6 +134,10 @@ pub enum Icon {
     FileText,
     Trash,
     Share,
+    Books,
+    Person,
+    Studio,
+    Box,
 }
 
 struct Fonts {
@@ -237,10 +241,10 @@ fn seg_dist(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
 fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
     match icon {
         Icon::HorizonLogo => {
-            let left_bar = seg_dist(u, v, 0.22, 0.16, 0.22, 0.84) <= 0.095;
-            let right_bar = seg_dist(u, v, 0.78, 0.16, 0.78, 0.84) <= 0.095;
-            let bridge = seg_dist(u, v, 0.22, 0.56, 0.78, 0.42) <= 0.088;
-            left_bar || right_bar || bridge
+            // Tube Launcher's T: a top bar over one stem.
+            let top = seg_dist(u, v, 0.20, 0.20, 0.80, 0.20) <= 0.10;
+            let stem = seg_dist(u, v, 0.50, 0.20, 0.50, 0.84) <= 0.10;
+            top || stem
         }
         Icon::ChevronDown => {
             seg_dist(u, v, 0.24, 0.38, 0.50, 0.64) <= 0.075
@@ -547,6 +551,39 @@ fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
             let head_l = seg_dist(u, v, 0.34, 0.36, 0.50, 0.20) <= 0.048;
             let head_r = seg_dist(u, v, 0.66, 0.36, 0.50, 0.20) <= 0.048;
             tray_l || tray_r || tray_b || stem || head_l || head_r
+        }
+        Icon::Books => {
+            // Two upright books and one leaning, for the Library.
+            let book1 = (0.16..=0.34).contains(&u)
+                && (0.20..=0.82).contains(&v)
+                && !(0.36..=0.42).contains(&v);
+            let book2 = (0.40..=0.58).contains(&u)
+                && (0.20..=0.82).contains(&v)
+                && !(0.36..=0.42).contains(&v);
+            let leaning = seg_dist(u, v, 0.68, 0.82, 0.82, 0.24) <= 0.085;
+            book1 || book2 || leaning
+        }
+        Icon::Person => {
+            // A head over rounded shoulders, for Skins.
+            let head = ((u - 0.50).powi(2) + (v - 0.33).powi(2)).sqrt() <= 0.17;
+            let body = ((u - 0.50).powi(2) + (v - 0.90).powi(2)).sqrt() <= 0.34 && v <= 0.84;
+            head || body
+        }
+        Icon::Studio => {
+            // A big and a small four-point sparkle, for Studio.
+            let star = |cx: f32, cy: f32, r: f32| {
+                let (du, dv) = ((u - cx).abs(), (v - cy).abs());
+                du.powf(0.66) + dv.powf(0.66) <= r.powf(0.66)
+            };
+            star(0.42, 0.58, 0.36) || star(0.76, 0.25, 0.15)
+        }
+        Icon::Box => {
+            // A parcel with its lid and a handle slot, for Installed.
+            let lid = (0.12..=0.88).contains(&u) && (0.20..=0.34).contains(&v);
+            let outer = (0.18..=0.82).contains(&u) && (0.34..=0.82).contains(&v);
+            let inner = (0.25..=0.75).contains(&u) && (0.34..=0.75).contains(&v);
+            let slot = (0.40..=0.60).contains(&u) && (0.44..=0.52).contains(&v);
+            lid || (outer && !inner) || slot
         }
     }
 }

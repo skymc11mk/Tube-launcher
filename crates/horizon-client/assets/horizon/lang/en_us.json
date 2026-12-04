@@ -1593,5 +1593,10 @@
   "Automatic": "Automatic",
   "Inverted automatic": "Inverted automatic",
   "Fixed": "Fixed",
-  "Fixed reversed": "Fixed reversed"
+  "Fixed reversed": "Fixed reversed",
+  "This phone": "This phone",
+  "Optimize for this phone": "Optimize for this phone",
+  "Reset video settings": "Reset video settings",
+  "Sets distance, FPS, particles and shadows from this phone's cores and memory.": "Sets distance, FPS, particles and shadows from this phone's cores and memory.",
+  "Puts the video settings back to the game's own defaults.": "Puts the video settings back to the game's own defaults."
 }

@@ -138,6 +138,10 @@ pub enum H {
     PerfCalibrateNote,
     /// Opens the custom GPU drivers (`options_ui::Page::GpuDrivers`, #470). Android arm64 only.
     GpuDrivers,
+    /// Tube Launcher: sets the picture options from this phone's cores and memory.
+    TubeOptimize,
+    /// Tube Launcher: puts the picture options back to the game's own defaults.
+    TubeReset,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -191,6 +195,21 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
         (
             Page::General,
             vec![
+                (
+                    "This phone",
+                    vec![
+                        h(
+                            H::TubeOptimize,
+                            Cost::None,
+                            "Sets distance, FPS, particles and shadows from this phone's cores and memory.",
+                        ),
+                        h(
+                            H::TubeReset,
+                            Cost::None,
+                            "Puts the video settings back to the game's own defaults.",
+                        ),
+                    ],
+                ),
                 (
                     "Preset",
                     vec![
@@ -736,6 +755,67 @@ fn display_setting((option, text): (DisplayOption, &'static str)) -> Setting {
     }
 }
 
+/// Tube Launcher: how strong this phone is, from its cores and memory (MiB).
+fn tube_tier() -> u8 {
+    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let mem = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find(|l| l.starts_with("MemTotal:"))
+                .and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok())
+        })
+        .map_or(4096, |kib| kib / 1024);
+    if cores <= 4 || mem < 3500 {
+        0
+    } else if mem < 6000 {
+        1
+    } else {
+        2
+    }
+}
+
+/// Tube Launcher: the picture options a weak phone needs low and a strong one can keep high.
+fn tube_optimize(s: &mut Settings) {
+    let (rd, sd, fps, mip, blend, parts, shadows, ao, vig, weather, clouds) = match tube_tier() {
+        0 => (4, 5, 60, 0, 0, 2, false, false, false, 3, 16),
+        1 => (6, 6, 60, 2, 1, 1, false, true, false, 5, 48),
+        _ => (10, 8, 90, 4, 2, 0, true, true, true, 8, 96),
+    };
+    s.render_distance = rd;
+    s.simulation_distance = sd;
+    s.max_fps = fps;
+    s.mipmap_levels = mip;
+    s.biome_blend = blend;
+    s.particles = parts;
+    s.entity_shadows = shadows;
+    s.smooth_lighting = ao;
+    s.vignette = vig;
+    s.weather_radius = weather;
+    s.cloud_range = clouds;
+    s.horizon.preset = Preset::Custom;
+}
+
+/// Tube Launcher: the picture options as a new game has them.
+fn tube_reset(s: &mut Settings) {
+    let d = Settings::default();
+    s.render_distance = d.render_distance;
+    s.simulation_distance = d.simulation_distance;
+    s.max_fps = d.max_fps;
+    s.mipmap_levels = d.mipmap_levels;
+    s.biome_blend = d.biome_blend;
+    s.particles = d.particles;
+    s.entity_shadows = d.entity_shadows;
+    s.smooth_lighting = d.smooth_lighting;
+    s.vignette = d.vignette;
+    s.weather_radius = d.weather_radius;
+    s.cloud_range = d.cloud_range;
+    s.clouds = d.clouds.clone();
+    s.entity_distance = d.entity_distance;
+    s.graphics_preset = d.graphics_preset.clone();
+    s.horizon.preset = d.horizon.preset;
+}
+
 /// What the Calibration group says above Calibrate...
 const CALIBRATE_NOTE: &str = "Picks the fastest drawing for this phone.";
 
@@ -1054,6 +1134,8 @@ impl H {
                 Setup::Changed => "Use Automatic Setup",
             })),
             H::PerfCalibrate => Text::literal(lang::get("Calibrate...")),
+            H::TubeOptimize => Text::literal(lang::get("Optimize for this phone")),
+            H::TubeReset => Text::literal(lang::get("Reset video settings")),
             H::GpuDrivers => Text::literal(lang::get("GPU Drivers...")),
             H::PerfCalibrateNote => Text::literal(lang::get(CALIBRATE_NOTE)),
             H::HdrPaperWhite | H::HdrPeak | H::HdrUiBrightness => self.nits_label(s, out),
@@ -1313,6 +1395,8 @@ impl Item {
                         | H::PerfCalibrate
                         | H::PerfCalibrateNote
                         | H::GpuDrivers
+                        | H::TubeOptimize
+                        | H::TubeReset
                 )
             )
     }
@@ -1658,6 +1742,14 @@ impl Screen for GraphicsScreen {
             Item::Horizon(H::HdrCalibrate) => vec![Output::Push(OptionsPage::HdrCalibration)],
             Item::Horizon(H::PerfCalibrate) => vec![Output::Push(OptionsPage::PerfCalibration)],
             Item::Horizon(H::GpuDrivers) => vec![Output::Push(OptionsPage::GpuDrivers)],
+            Item::Horizon(H::TubeOptimize) => {
+                tube_optimize(s);
+                vec![Output::Event(Event::Changed)]
+            }
+            Item::Horizon(H::TubeReset) => {
+                tube_reset(s);
+                vec![Output::Event(Event::Changed)]
+            }
             // The list of either kind, as the Shaders page opens it from anywhere.
             Item::Horizon(H::ShaderPacks) => {
                 s.shader_options = None;
