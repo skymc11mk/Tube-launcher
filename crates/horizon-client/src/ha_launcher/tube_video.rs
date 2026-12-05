@@ -62,7 +62,7 @@ pub enum Tier {
 }
 
 pub fn tier(d: &Device) -> Tier {
-    if d.cores <= 4 || (d.memory_mib != 0 && d.memory_mib < 3500) {
+    if d.cores <= 4 || (d.memory_mib != 0 && d.memory_mib < 4800) {
         Tier::Low
     } else if d.memory_mib != 0 && d.memory_mib < 6000 {
         Tier::Mid
@@ -74,8 +74,8 @@ pub fn tier(d: &Device) -> Tier {
 fn settings(t: Tier) -> Vec<(&'static str, &'static str)> {
     match t {
         Tier::Low => vec![
-            ("renderDistance", "4"),
-            ("simulationDistance", "5"),
+            ("renderDistance", "3"),
+            ("simulationDistance", "4"),
             ("maxFps", "60"),
             ("mipmapLevels", "0"),
             ("biomeBlendRadius", "0"),
@@ -177,7 +177,8 @@ mod tests {
     #[test]
     fn tiers_follow_cores_and_memory() {
         assert_eq!(tier(&Device { cores: 8, memory_mib: 3000 }), Tier::Low);
-        assert_eq!(tier(&Device { cores: 8, memory_mib: 4096 }), Tier::Mid);
+        assert_eq!(tier(&Device { cores: 8, memory_mib: 3800 }), Tier::Low);
+        assert_eq!(tier(&Device { cores: 8, memory_mib: 5600 }), Tier::Mid);
         assert_eq!(tier(&Device { cores: 8, memory_mib: 8192 }), Tier::High);
         assert_eq!(tier(&Device { cores: 4, memory_mib: 8192 }), Tier::Low);
     }

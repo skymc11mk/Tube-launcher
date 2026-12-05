@@ -766,7 +766,7 @@ fn tube_tier() -> u8 {
                 .and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok())
         })
         .map_or(4096, |kib| kib / 1024);
-    if cores <= 4 || mem < 3500 {
+    if cores <= 4 || mem < 4800 {
         0
     } else if mem < 6000 {
         1
@@ -778,7 +778,7 @@ fn tube_tier() -> u8 {
 /// Tube Launcher: the picture options a weak phone needs low and a strong one can keep high.
 fn tube_optimize(s: &mut Settings) {
     let (rd, sd, fps, mip, blend, parts, shadows, ao, vig, weather, clouds) = match tube_tier() {
-        0 => (4, 5, 60, 0, 0, 2, false, false, false, 3, 16),
+        0 => (3, 4, 60, 0, 0, 2, false, false, false, 3, 16),
         1 => (6, 6, 60, 2, 1, 1, false, true, false, 5, 48),
         _ => (10, 8, 90, 4, 2, 0, true, true, true, 8, 96),
     };
@@ -793,6 +793,19 @@ fn tube_optimize(s: &mut Settings) {
     s.vignette = vig;
     s.weather_radius = weather;
     s.cloud_range = clouds;
+    if tube_tier() == 0 {
+        // A weak GPU is held back by geometry: no cutout leaves, no clouds, near entities only,
+        // far terrain at its coarsest, hidden leaf faces and still textures.
+        s.clouds = "false".into();
+        s.cutout_leaves = false;
+        s.entity_distance = 0.5;
+        s.horizon.animated_textures = false;
+        s.horizon.far_detail = FarDetail::Mobile;
+        s.horizon.leaf_culling = LeafCullingMode::Hidden;
+        // Auto takes every core but one for chunk work; on eight small cores that starves the
+        // frame. Three leave the rest to the render and game threads (next start).
+        s.horizon.workers = 3;
+    }
     s.horizon.preset = Preset::Custom;
 }
 
