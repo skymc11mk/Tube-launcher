@@ -108,6 +108,13 @@ public class StarlingActivity extends NativeActivity {
         } catch (ErrnoException e) {
             // std's default then.
         }
+        // Tube Launcher: the game joins servers of older versions (1.20.2 to 26.2) as well; the
+        // adapter is experimental and off unless this is 1. The player's own setting is kept.
+        try {
+            Os.setenv("HORIZON_OLDER_SERVERS", "1", false);
+        } catch (ErrnoException e) {
+            // Off then, as before.
+        }
         String stamp = NativeMods.stamp(this);
         if (stamp != null) {
             try {
