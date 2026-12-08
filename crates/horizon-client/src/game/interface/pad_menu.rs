@@ -171,6 +171,8 @@ pub(super) struct MenuCursor {
     pub(super) keyboard: bool,
     /// The focused slider's arrows change its value (`canChangeValue`).
     slider_edit: bool,
+    /// Tube Launcher: where Enter picked a stack up (GUI pixels), so Delete can put it back.
+    pub(super) kb_pick: Option<(f32, f32)>,
     /// The slider A took hold of for left and right to move, and the screen it's on.
     pub(super) slider_hold: Option<(u64, Rect)>,
     /// What the last click landed on: vanilla focuses it, so the next Tab
@@ -403,7 +405,30 @@ impl Game<'_> {
                 self.screen,
                 Screen::Inventory | Screen::Creative | Screen::Advancements | Screen::Stats
             );
+        if inventory && self.settings.keyboard_inventory {
+            return key_focus::keyboard_targets_slots(self.pad_visible_targets(), inventory);
+        }
         key_focus::keyboard_targets(self.pad_visible_targets(), inventory)
+    }
+
+    /// Tube Launcher: the keyboard inventory setting is on and an inventory screen has the keys.
+    fn keyboard_inventory_open(&mut self) -> bool {
+        self.settings.keyboard_inventory
+            && self.title.is_none()
+            && matches!(self.screen, Screen::Inventory | Screen::Creative)
+            && !self.edit_box_focused()
+    }
+
+    /// Delete: the stack Enter picked up goes back where it came from (a click on that slot).
+    fn keyboard_inventory_return(&mut self, event_loop: &dyn EventLoopCtl) -> bool {
+        let Some(at) = self.pad.menu.kb_pick.take() else {
+            return false;
+        };
+        if self.carried.is_none() {
+            return false;
+        }
+        self.pad_click_at(event_loop, at, false);
+        true
     }
 
     fn pad_visible_targets(&self) -> Vec<Target> {
@@ -2086,6 +2111,12 @@ impl Game<'_> {
         {
             return false;
         }
+        if key == KeyCode::Delete
+            && self.keyboard_inventory_open()
+            && !self.key_focus_blocked()
+        {
+            return self.keyboard_inventory_return(event_loop);
+        }
         let Some(nav) = key_focus::nav_of(key, self.has_shift_down()) else {
             return false;
         };
@@ -2153,7 +2184,13 @@ impl Game<'_> {
                 let focus = self.pad_reveal(focus);
                 self.pad.menu.focus = Some(focus);
                 // AbstractButton.keyPressed: onPress, with its click sound.
+                let was_empty = self.carried.is_none();
                 self.pad_click_at(event_loop, focus.center(), false);
+                if focus.kind == Kind::Slot && self.settings.keyboard_inventory {
+                    // Remember where a stack was taken from, for Delete.
+                    self.pad.menu.kb_pick =
+                        (was_empty && self.carried.is_some()).then(|| focus.center());
+                }
             }
             (Act::ToggleSlider, _) => self.pad.menu.slider_edit = !slider_edit,
             (Act::Nudge(sign), Some(focus)) => self.pad_nudge(event_loop, focus, sign),

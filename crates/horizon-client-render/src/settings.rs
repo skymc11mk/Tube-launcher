@@ -195,6 +195,8 @@ pub struct Settings {
     pub inactivity_fps_limit: String,
     /// The creative screen with the inventory and a crafting grid beside it, as Bedrock's.
     pub bedrock_inventory: bool,
+    /// Tube Launcher: the arrows, Enter and Delete move and carry items in an inventory.
+    pub keyboard_inventory: bool,
     pub prioritize_chunk_updates: u8,
     pub menu_blur: i32,
     pub invert_y: bool,
@@ -306,6 +308,7 @@ impl Default for Settings {
             attack_indicator: 1,
             inactivity_fps_limit: "afk".into(),
             bedrock_inventory: true,
+            keyboard_inventory: false,
             prioritize_chunk_updates: 0,
             menu_blur: 5,
             invert_y: false,
@@ -563,6 +566,7 @@ impl Settings {
             inactivity_fps_limit: f.name("inactivityFpsLimit"),
             // Saved by what turns it off, so a file from before it has it on.
             bedrock_inventory: !f.bool("javaCreativeInventory"),
+            keyboard_inventory: f.bool("keyboardInventory"),
             prioritize_chunk_updates: f.int("prioritizeChunkUpdates") as u8,
             menu_blur: f.int("menuBackgroundBlurriness"),
             invert_x: f.bool("invertXMouse"),
@@ -670,6 +674,7 @@ impl Settings {
         put_i(&mut f, "attackIndicator", i32::from(self.attack_indicator));
         put_name(&mut f, "inactivityFpsLimit", &self.inactivity_fps_limit);
         put_b(&mut f, "javaCreativeInventory", !self.bedrock_inventory);
+        put_b(&mut f, "keyboardInventory", self.keyboard_inventory);
         put_i(
             &mut f,
             "prioritizeChunkUpdates",

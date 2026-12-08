@@ -2120,6 +2120,8 @@ pub(crate) enum Act {
     OpenCatalog(CatalogShelf),
     /// The creative screen with the inventory beside it, or as the game draws it.
     BedrockInventory,
+    /// Tube Launcher: keyboard-only inventory (arrows, Enter, Delete).
+    KeyboardInventory,
     /// The touch layout editor (phones).
     TouchLayout,
     /// A key a native mod registered (mod, mapping) waits for a key, or is reset.
@@ -4825,6 +4827,16 @@ impl OptionsUi {
                         )
                     }),
                 ));
+                rows.push(Row::Buttons(
+                    button(
+                        0.,
+                        0.,
+                        310.,
+                        Text::literal("Keyboard Inventory: ").append(on_off(s.keyboard_inventory)),
+                        Act::KeyboardInventory,
+                    ),
+                    None,
+                ));
                 self.filter_option_rows(rows)
             }
             Page::Touch => {
@@ -5809,6 +5821,7 @@ impl OptionsUi {
                         }
                         Act::TouchLayout => events.push(Event::TouchLayout),
                         Act::BedrockInventory => s.bedrock_inventory = !s.bedrock_inventory,
+                        Act::KeyboardInventory => s.keyboard_inventory = !s.keyboard_inventory,
                         Act::HudEditor => events.push(Event::HudEditor),
                         Act::AccessibilityHelp => events.push(Event::AccessibilityHelp),
                         Act::Credits => events.push(Event::Credits),
@@ -7150,6 +7163,7 @@ impl OptionsUi {
                         | Act::CanvasImport(_)
                         | Act::TouchLayout
                         | Act::BedrockInventory
+                        | Act::KeyboardInventory
                         | Act::SkinModel
                         | Act::PickSkin
                         | Act::OpenSkinFolder

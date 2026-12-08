@@ -251,6 +251,18 @@ pub(super) fn keyboard_targets(targets: Vec<Target>, inventory: bool) -> Vec<Tar
         .collect()
 }
 
+/// Tube Launcher's keyboard inventory: like `keyboard_targets`, but the slots stay, so the
+/// arrows can walk an inventory (the tabs of the inventory screens still don't).
+pub(super) fn keyboard_targets_slots(targets: Vec<Target>, inventory: bool) -> Vec<Target> {
+    targets
+        .into_iter()
+        .filter(|t| match t.kind {
+            Kind::Tab(_) => !inventory,
+            _ => true,
+        })
+        .collect()
+}
+
 /// The focus in a newly drawn frame: the same widget, or one the screen
 /// moved a little (a list scrolled); else the screen changed and the focus
 /// starts again on the first widget (`Screen.setInitialFocus` after a key).
@@ -510,6 +522,20 @@ mod tests {
         assert_eq!(up, Act::Focus(2));
         let right = act(Nav::Arrow(Button::DPadRight), None, &targets, CTX);
         assert_eq!(right, Act::Focus(2));
+    }
+
+    #[test]
+    fn the_keyboard_inventory_keeps_slots_but_not_inventory_tabs() {
+        let slot = Target {
+            rect: [0.0, 0.0, 16.0, 16.0],
+            kind: Kind::Slot,
+        };
+        let tab = Target {
+            rect: [0.0, 0.0, 26.0, 32.0],
+            kind: Kind::Tab(false),
+        };
+        let b = button(0.0, 0.0);
+        assert_eq!(keyboard_targets_slots(vec![slot, tab, b], true), vec![slot, b]);
     }
 
     #[test]
