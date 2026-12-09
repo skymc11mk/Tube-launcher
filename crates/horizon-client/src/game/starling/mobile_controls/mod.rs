@@ -1586,6 +1586,18 @@ impl Game<'_> {
                     let _ = self.mobile.controls.settings.save();
                     self.settings.save(&Self::options_path());
                 }
+                InGameMenuAction::ToggleOverlay(which) => {
+                    let hud = &mut self.settings.extras.pvp.hud;
+                    match which {
+                        0 => hud.fps = !hud.fps,
+                        1 => hud.cps = !hud.cps,
+                        2 => hud.keys = !hud.keys,
+                        _ => hud.clock = !hud.clock,
+                    }
+                    let now = [hud.fps, hud.cps, hud.keys, hud.clock];
+                    self.mobile.ui.overlay_cache.set(now);
+                    self.settings.save(&Self::options_path());
+                }
                 InGameMenuAction::ToggleKeyboardButton => {
                     self.mobile.controls.settings.keyboard_button ^= true;
                     self.mobile.controls.settings.save()?;

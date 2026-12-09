@@ -13,6 +13,16 @@ use std::{
 };
 use winit::{event::TouchPhase, keyboard::KeyCode};
 
+/// Tube Launcher: the overlay switches the control hub's Overlay tab shows (FPS, CPS, keystrokes,
+/// clock), read from the game's extras file when the tab opens. The game flips the live setting.
+pub mod hub_overlay {
+    pub fn scan() -> [bool; 4] {
+        let dir = crate::logging::game_home();
+        let hud = horizon_client_render::extras::Extras::load(&dir).pvp.hud;
+        [hud.fps, hud.cps, hud.keys, hud.clock]
+    }
+}
+
 /// Tube Launcher: the installed `.hmod` packages as the control hub's Mods tab lists them, and
 /// the on/off line each keeps in `horizon-mods.txt` (the launcher's Studio writes the same one).
 pub mod hub_mods {
@@ -110,6 +120,8 @@ pub struct TouchUi {
     pub hub_tab: u8,
     /// The Mods tab's rows, read when the tab opens and after each switch.
     pub mods_cache: std::cell::RefCell<Vec<hub_mods::Row>>,
+    /// Tube Launcher: the Overlay tab's four switches (FPS, CPS, keystrokes, clock).
+    pub overlay_cache: std::cell::Cell<[bool; 4]>,
     pub hub_scroll: f32,
     pub hub_max_scroll: Cell<f32>,
     pub hub_scroll_drag: Option<(u64, f32, f32, bool)>,
@@ -184,6 +196,7 @@ impl Default for TouchUi {
             floating_drag: None,
             hub_tab: 0,
             mods_cache: std::cell::RefCell::new(Vec::new()),
+            overlay_cache: std::cell::Cell::new([false; 4]),
             hub_scroll: 0.0,
             hub_max_scroll: Cell::new(0.0),
             hub_scroll_drag: None,
@@ -260,6 +273,8 @@ pub enum InGameMenuAction {
     ToggleInvertY,
     ToggleLeftHanded,
     ToggleKeyboardButton,
+    /// Tube Launcher: 0 FPS, 1 CPS, 2 keystrokes, 3 clock of the PvP HUD.
+    ToggleOverlay(u8),
     ToggleOffhandButton,
     ToggleShieldButton,
     ToggleGyro,
@@ -2429,13 +2444,16 @@ impl TouchUi {
 
             // Left Sidebar Category Tabs (Recommended, Controls, Aiming, Buttons, Advanced)
             let tab_start_y = dy + 54.0;
-            for ti in 0..6u8 {
+            for ti in 0..7u8 {
                 let ty = tab_start_y + ti as f32 * 35.0;
                 if inside([dx + 10.0, ty, side_w - 16.0, 32.0]) {
                     if self.hub_tab != ti {
                         self.hub_tab = ti;
                         if ti == 5 {
                             *self.mods_cache.borrow_mut() = hub_mods::scan();
+                        }
+                        if ti == 6 {
+                            self.overlay_cache.set(hub_overlay::scan());
                         }
                         self.hub_scroll = 0.0;
                         self.tab_anim.set(0.0);
@@ -2771,6 +2789,17 @@ impl TouchUi {
                     return Some(InGameMenuAction::ToggleInventoryControls);
                 }
             }
+            6 => {
+                // Tab 6: Overlay, one switch per widget of the PvP HUD.
+                for i in 0..4u8 {
+                    if inside([cx, body_y + 18.0 + i as f32 * 54.0, cw, 46.0]) {
+                        let mut on = self.overlay_cache.get();
+                        on[i as usize] = !on[i as usize];
+                        self.overlay_cache.set(on);
+                        return Some(InGameMenuAction::ToggleOverlay(i));
+                    }
+                }
+            }
             5 => {
                 // Tab 5: Mods, one row each, switched on release.
                 let rows = self.mods_cache.borrow().clone();
@@ -3050,13 +3079,14 @@ impl TouchUi {
         ui.centered_fit(Face::SemiBold, 11.0, done_r, text_c, "Done");
 
         // Left Sidebar Navigation Tabs (Recommended, Controls, Aiming, Buttons, Advanced)
-        let tabs: [(Icon, &str); 6] = [
+        let tabs: [(Icon, &str); 7] = [
             (Icon::HorizonLogo, "Recommended"),
             (Icon::Gamepad, "Controls"),
             (Icon::Crosshair, "Aiming"),
             (Icon::MicrosoftGrid, "Buttons"),
             (Icon::Flask, "Advanced"),
             (Icon::Mods, "Mods"),
+            (Icon::Settings, "Overlay"),
         ];
         let tab_start_y = dy + 54.0;
         for (ti, (ic, lbl)) in tabs.into_iter().enumerate() {
@@ -3087,6 +3117,7 @@ impl TouchUi {
             2 => 470.0,
             3 => 350.0,
             5 => 40.0 + 54.0 * self.mods_cache.borrow().len() as f32,
+            6 => 40.0 + 54.0 * 4.0,
             _ => 340.0,
         };
         let max_scroll = (content_height - body_h).max(0.0);
@@ -3913,6 +3944,34 @@ impl TouchUi {
                     Some(settings.inventory_controls),
                     None,
                 );
+            }
+            6 => {
+                // Tab 6: Overlay, the PvP HUD's widgets (their corners stay in Options > PvP).
+                ui.text(
+                    Face::SemiBold,
+                    10.2,
+                    cx,
+                    body_y,
+                    muted_c,
+                    "SCREEN OVERLAY - SHOWN WHILE YOU PLAY",
+                );
+                let on = self.overlay_cache.get();
+                let rows = [
+                    ("FPS counter", "Frames per second, top left by default"),
+                    ("CPS counter", "Clicks per second"),
+                    ("Keystrokes", "W A S D and the mouse buttons as you press them"),
+                    ("Clock", "The time of day"),
+                ];
+                for (i, (title, sub)) in rows.iter().enumerate() {
+                    draw_toggle_row(
+                        &mut ui,
+                        body_y + 18.0 + i as f32 * 54.0,
+                        title,
+                        sub,
+                        Some(on[i]),
+                        None,
+                    );
+                }
             }
             5 => {
                 // Tab 5: Mods, the installed packages with their switches.
