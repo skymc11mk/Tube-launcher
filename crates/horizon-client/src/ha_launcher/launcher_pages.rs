@@ -1650,6 +1650,15 @@ impl Launcher {
                         Action::LibBgClear,
                         false,
                     );
+                    // Tube Launcher: a new voice room, next to the background buttons.
+                    button(
+                        &mut ui,
+                        &mut self.targets,
+                        [hx + 276.0, card_y + 104.0, 150.0, 28.0],
+                        "Voice Room",
+                        Action::OpenLink(3),
+                        true,
+                    );
                 }
 
                 // Shortcut tiles under the card.
