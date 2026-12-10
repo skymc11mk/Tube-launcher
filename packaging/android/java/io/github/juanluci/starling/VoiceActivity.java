@@ -13,10 +13,12 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.util.List;
 
 /**
  * Tube Launcher's voice room: a Jitsi Meet room shown full screen inside the app, with the
- * microphone. Opened by tubevoice://<room name> (the launcher's Voice Room button). Back leaves it.
+ * microphone. Opened by tubevoice://<room name> (the launcher's Voice Room and Join Room buttons)
+ * or by a room link, https://meet.jit.si/TubeVoice-<code>, tapped anywhere. Back leaves it.
  */
 public class VoiceActivity extends Activity {
     /** The Jitsi server. A server that asks nobody to sign in can be named here instead. */
@@ -79,10 +81,23 @@ public class VoiceActivity extends Activity {
         }
     }
 
-    /** The room named by tubevoice://<name>: letters, digits, - and _ only. */
+    /**
+     * The room named by tubevoice://<name>, or by the first part of a room link's path: letters,
+     * digits, - and _ only, and a link opens only a Tube Launcher room (TubeVoice-...).
+     */
     private void load(Intent intent) {
         Uri data = intent == null ? null : intent.getData();
-        String room = data == null ? null : data.getHost();
+        String room = null;
+        if (data != null) {
+            if ("tubevoice".equals(data.getScheme())) {
+                room = data.getHost();
+            } else {
+                List<String> path = data.getPathSegments();
+                if (path != null && !path.isEmpty() && path.get(0).startsWith("TubeVoice-")) {
+                    room = path.get(0);
+                }
+            }
+        }
         if (room == null || !room.matches("[A-Za-z0-9_-]{1,64}")) {
             finish();
             return;

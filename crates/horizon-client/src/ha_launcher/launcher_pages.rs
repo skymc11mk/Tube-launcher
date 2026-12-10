@@ -1659,6 +1659,15 @@ impl Launcher {
                         Action::OpenLink(3),
                         true,
                     );
+                    // Tube Launcher: join a friend's voice room (the copied link), in the app.
+                    button(
+                        &mut ui,
+                        &mut self.targets,
+                        [hx + 276.0, card_y + 138.0, 150.0, 28.0],
+                        "Join Room",
+                        Action::OpenLink(4),
+                        false,
+                    );
                 }
 
                 // Shortcut tiles under the card.
@@ -6575,6 +6584,22 @@ impl Launcher {
             Some(Action::VideoOptimize) => {
                 let game = self.catalog.config.game_home(&self.home);
                 self.catalog.status = tube_video::optimize(&game);
+            }
+            Some(Action::OpenLink(4)) => {
+                // Join Room: a room link (or just its name) copied from a friend, opened in the app.
+                let pasted = crate::ha_launcher::platform::clipboard_get().unwrap_or_default();
+                let room: String = pasted
+                    .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+                    .find(|word| word.starts_with("TubeVoice-"))
+                    .unwrap_or("")
+                    .to_owned();
+                self.catalog.status = if room.is_empty() {
+                    "Copy the room link first, then press Join Room.".to_owned()
+                } else if crate::ha_launcher::platform::open_url(&format!("tubevoice://{room}")) {
+                    format!("Joining {room}...")
+                } else {
+                    format!("Could not open the room: https://meet.jit.si/{room}")
+                };
             }
             Some(Action::OpenLink(3)) => {
                 // Create Voice Room: a new Jitsi room with a random name. The link is copied
