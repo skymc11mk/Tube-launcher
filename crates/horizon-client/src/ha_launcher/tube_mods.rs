@@ -46,6 +46,19 @@ thread_local! {
 
 const MODS_DIR: &str = "horizon-mods";
 const LOADOUTS: &str = "tube-loadouts.txt";
+/// Tube Launcher: well-known online-mode (premium account) Java servers, as name, address and
+/// what they are about. Which game versions each one lets in is its own choice.
+const SERVERS: [(&str, &str, &str); 9] = [
+    ("Hypixel", "mc.hypixel.net", "Minigames, Bed Wars, SkyBlock"),
+    ("MCC Island", "play.mccisland.net", "Event-style minigames"),
+    ("CubeCraft", "play.cubecraft.net", "Minigames, EggWars, SkyWars"),
+    ("Wynncraft", "play.wynncraft.com", "MMORPG with quests and classes"),
+    ("2b2t", "2b2t.org", "Anarchy survival"),
+    ("Complex Gaming", "hub.mc-complex.com", "Modded and Pokemon"),
+    ("Mineberry", "go.mineberry.org", "Survival and towny"),
+    ("MineSuperior", "hub.mcs.gg", "Survival, SkyBlock, Lifesteal"),
+    ("Vortex Network", "sm.vortexnetwork.net", "Prison, SkyBlock, Survival"),
+];
 
 pub fn scan(game: &Path) -> Vec<ModInfo> {
     let on = ModList::load(game);
@@ -218,6 +231,15 @@ fn reload(s: &mut State, game: &Path) {
                 warn: f.level == Level::Warn,
             })
             .collect(),
+        4 => SERVERS
+            .iter()
+            .map(|(name, address, about)| Row {
+                title: format!("{name}  {address}"),
+                sub: (*about).to_owned(),
+                on: None,
+                warn: false,
+            })
+            .collect(),
         _ => s
             .restores
             .iter()
@@ -261,7 +283,7 @@ pub fn tab() -> u8 {
 pub fn set_tab(tab: u8) {
     ST.with(|s| {
         let mut s = s.borrow_mut();
-        s.tab = tab.min(3);
+        s.tab = tab.min(4);
         s.page = 0;
         s.open = None;
         s.note.clear();
@@ -381,6 +403,11 @@ pub fn act(game: &Path, index: usize, second: bool) {
                     list.save(game);
                     say(&mut s, format!("{name}: {} on, {} off. Takes effect at the next game start.", on_ids.len(), off_ids.len()));
                 }
+            }
+            4 => {
+                let Some((name, address, _)) = SERVERS.get(index) else { return };
+                crate::ha_launcher::platform::clipboard_set(address);
+                say(&mut s, format!("{name}: {address} copied. In the game open Multiplayer, Add Server and paste it."));
             }
             3 => {
                 let Some(point) = s.restores.get(index).cloned() else { return };

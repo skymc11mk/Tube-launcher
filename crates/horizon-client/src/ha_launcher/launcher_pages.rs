@@ -1673,12 +1673,16 @@ impl Launcher {
                             false,
                         );
                     }
-                    // Links: YouTube, Discord and GitHub.
+                    // Links: YouTube, Discord, GitHub and a new voice room.
                     let links_y = tiles_y + tile_h + 8.0;
                     if links_y + 34.0 < h - 44.0 {
-                        let links: [(&str, u8); 3] =
-                            [("YouTube", 0), ("Discord", 1), ("GitHub", 2)];
-                        let lw = (content_w - 2.0 * 8.0) / 3.0;
+                        let links: [(&str, u8); 4] = [
+                            ("YouTube", 0),
+                            ("Discord", 1),
+                            ("GitHub", 2),
+                            ("Create Voice Room", 3),
+                        ];
+                        let lw = (content_w - 3.0 * 8.0) / 4.0;
                         for (i, (name, n)) in links.into_iter().enumerate() {
                             button(
                                 &mut ui,
@@ -2369,8 +2373,8 @@ impl Launcher {
     fn draw_tools(&mut self, ui: &mut Ui, content_x: f32, content_w: f32, h: f32, top: f32) {
         let game = self.catalog.config.game_home(&self.home);
         let st = tube_mods::snapshot(&game);
-        let tabs = ["Studio", "Loadouts", "Radar", "Restore"];
-        let tab_w = ((content_w - 18.0) / 4.0).max(60.0);
+        let tabs = ["Studio", "Loadouts", "Radar", "Restore", "Servers"];
+        let tab_w = ((content_w - 24.0) / 5.0).max(52.0);
         for (i, name) in tabs.iter().enumerate() {
             button(
                 ui,
@@ -2450,6 +2454,7 @@ impl Launcher {
                 0 => 190.0,
                 1 => 190.0,
                 3 => 100.0,
+                4 => 100.0,
                 _ => 12.0,
             };
             let col = if row.warn { color::hex(0xFFB020, 255) } else if row.on == Some(false) { my3_muted() } else { my3_text() };
@@ -2467,6 +2472,9 @@ impl Launcher {
                 }
                 3 => {
                     button(ui, &mut self.targets, [bx, y + 2.0, 80.0, 26.0], "Restore", Action::ToolAct(n), true);
+                }
+                4 => {
+                    button(ui, &mut self.targets, [bx, y + 2.0, 80.0, 26.0], "Copy", Action::ToolAct(n), true);
                 }
                 _ => {}
             }
@@ -6558,6 +6566,28 @@ impl Launcher {
             Some(Action::VideoOptimize) => {
                 let game = self.catalog.config.game_home(&self.home);
                 self.catalog.status = tube_video::optimize(&game);
+            }
+            Some(Action::OpenLink(3)) => {
+                // Create Voice Room: a new Jitsi room with a random name. The link is copied
+                // so it can be sent to friends, and the room opens in the browser.
+                let nanos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let mut seed = nanos ^ ((std::process::id() as u128) << 64);
+                let mut code = String::new();
+                for _ in 0..8 {
+                    let letters = b"abcdefghjkmnpqrstuvwxyz23456789";
+                    code.push(char::from(letters[(seed % letters.len() as u128) as usize]));
+                    seed /= letters.len() as u128;
+                }
+                let url = format!("https://meet.jit.si/TubeVoice-{code}");
+                crate::ha_launcher::platform::clipboard_set(&url);
+                self.catalog.status = if crate::ha_launcher::platform::open_url(&url) {
+                    format!("Voice room opened. Link copied, send it to your friends: {url}")
+                } else {
+                    format!("Link copied, open it in a browser: {url}")
+                };
             }
             Some(Action::OpenLink(n)) => {
                 let url = match n {
