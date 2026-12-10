@@ -94,7 +94,7 @@ pub fn classify(path: &Path) -> (Kind, String) {
     if let Some(prefix) = found(horizon_mod_package::manifest::SUNRISE_MANIFEST) {
         return (Kind::Mod, prefix);
     }
-    if ext == "hmod" || ext == "smod" {
+    if ext == "hmod" || ext == "smod" || ext == "tmod" {
         return (Kind::Mod, String::new());
     }
     if let Some(prefix) = found("level.dat") {

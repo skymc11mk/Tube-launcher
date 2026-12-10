@@ -29,7 +29,7 @@ pub const MANIFEST: &str = "horizon-mod.toml";
 /// ([`SUNRISE_CODE`]).
 pub const SUNRISE_MANIFEST: &str = "sunrise-mod.toml";
 /// The package files this build reads: Horizon's `.hmod` and Sunrise's `.smod`.
-pub const EXTENSIONS: [&str; 2] = ["hmod", "smod"];
+pub const EXTENSIONS: [&str; 3] = ["hmod", "smod", "tmod"];
 /// Why a Sunrise mod with code doesn't load. Its native mods compile against one exact Sunrise build,
 /// and its wasm mods bind one import per call of module `sunrise` (no `host` dispatcher, no
 /// `horizon_layout`), which this runtime doesn't speak.

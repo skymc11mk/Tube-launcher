@@ -6592,7 +6592,7 @@ impl Launcher {
                 }
                 let url = format!("https://meet.jit.si/TubeVoice-{code}");
                 crate::ha_launcher::platform::clipboard_set(&url);
-                self.catalog.status = if crate::ha_launcher::platform::open_url(&url) {
+                self.catalog.status = if crate::ha_launcher::platform::open_url(&format!("tubevoice://TubeVoice-{code}")) || crate::ha_launcher::platform::open_url(&url) {
                     format!("Voice room opened. Link copied, send it to your friends: {url}")
                 } else {
                     format!("Link copied, open it in a browser: {url}")

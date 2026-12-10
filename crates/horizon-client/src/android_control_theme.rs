@@ -1877,6 +1877,76 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// Tube Launcher's mark for the intro: a `T` whose bar drops in from above and whose stem
+    /// rises from below, on the same plate and glow ring as the old mark.
+    pub fn draw_tube_mark(&mut self, cx: f32, cy: f32, size: f32, elapsed: f32, alpha: f32) {
+        let a = alpha.clamp(0.0, 1.0);
+        if a <= 0.01 || size <= 4.0 {
+            return;
+        }
+        let theme = active_theme();
+        let ring_t = motion::ease_out_cubic((elapsed / 0.55).clamp(0.0, 1.0));
+        let ring_r = size * (0.56 + 0.08 * ring_t);
+        self.rounded(
+            cx - ring_r,
+            cy - ring_r,
+            ring_r * 2.0,
+            ring_r * 2.0,
+            ring_r * 0.36,
+            color::with_alpha(theme.accent, 0.14 * ring_t * a),
+        );
+        self.stroke_rounded(
+            cx - ring_r,
+            cy - ring_r,
+            ring_r * 2.0,
+            ring_r * 2.0,
+            ring_r * 0.36,
+            1.5,
+            color::with_alpha(theme.accent, 0.38 * ring_t * a),
+        );
+        let plate_r = size * 0.46;
+        self.rounded(
+            cx - plate_r,
+            cy - plate_r,
+            plate_r * 2.0,
+            plate_r * 2.0,
+            plate_r * 0.32,
+            color::with_alpha(theme.surface, 0.94 * a),
+        );
+        self.stroke_rounded(
+            cx - plate_r,
+            cy - plate_r,
+            plate_r * 2.0,
+            plate_r * 2.0,
+            plate_r * 0.32,
+            1.4,
+            color::with_alpha(theme.border_strong, 0.85 * a),
+        );
+        let t_bar = motion::ease_out_quint((elapsed / 0.42).clamp(0.0, 1.0));
+        let t_stem = motion::ease_out_quint(((elapsed - 0.10).max(0.0) / 0.42).clamp(0.0, 1.0));
+        let thick = (size * 0.135).max(3.0);
+        let bar_w = size * 0.50;
+        let top = cy - size * 0.26;
+        // The bar drops in from above.
+        self.rounded(
+            cx - bar_w * 0.5,
+            top - (1.0 - t_bar) * size * 0.24,
+            bar_w,
+            thick,
+            thick * 0.5,
+            color::with_alpha(theme.accent, t_bar * a),
+        );
+        // The stem rises from below.
+        self.rounded(
+            cx - thick * 0.5,
+            top + thick * 0.5 + (1.0 - t_stem) * size * 0.24,
+            thick,
+            size * 0.50,
+            thick * 0.5,
+            color::with_alpha(theme.text_primary, t_stem * a),
+        );
+    }
+
     /// Renders a clean, modern, minimal animated Horizon intro screen centered on the
     /// procedural Horizon `H` logo with real initialization progress and smooth cross-dissolve.
     pub fn draw_horizon_intro(&mut self, elapsed: f32, loading_progress: f32, status_text: &str) {
@@ -1902,7 +1972,7 @@ impl<'a> Ui<'a> {
         let cx = w * 0.5;
         let cy = (h * 0.37).clamp(110.0, h - 150.0);
         let mark_size = (h * 0.19).clamp(64.0, 88.0);
-        self.draw_animated_horizon_mark(cx, cy, mark_size, elapsed, dissolve);
+        self.draw_tube_mark(cx, cy, mark_size, elapsed, dissolve);
 
         let title_t =
             motion::ease_out_cubic(((elapsed - 0.18).max(0.0) / 0.42).clamp(0.0, 1.0)) * dissolve;
@@ -1915,7 +1985,7 @@ impl<'a> Ui<'a> {
                 cx,
                 title_y,
                 color::with_alpha(theme.text_primary, title_t),
-                "STARLING",
+                "TUBE LAUNCHER",
             );
             let sub_y = title_y + 32.0;
             self.text_centered(
@@ -1924,7 +1994,7 @@ impl<'a> Ui<'a> {
                 cx,
                 sub_y,
                 color::with_alpha(theme.text_muted, title_t * 0.9),
-                "RUST EDITION  •  ANDROID LAUNCHER",
+                "MADE BY SKY + CLAUDE",
             );
 
             // Real initialization progress indicator
