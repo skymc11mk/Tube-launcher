@@ -313,7 +313,7 @@ pub fn open_documents(id: &str) -> bool {
     crate::ha_launcher::client::platform::open_folder(&path) == Some(true)
 }
 pub fn open_url(url: &str) -> bool {
-    if !url.starts_with("https://") && !url.starts_with("http://") && !url.starts_with("tubevoice://") {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
         return false;
     }
     with_context(|env, activity| {

@@ -1650,24 +1650,6 @@ impl Launcher {
                         Action::LibBgClear,
                         false,
                     );
-                    // Tube Launcher: a new voice room, next to the background buttons.
-                    button(
-                        &mut ui,
-                        &mut self.targets,
-                        [hx + 276.0, card_y + 104.0, 150.0, 28.0],
-                        "Voice Room",
-                        Action::OpenLink(3),
-                        true,
-                    );
-                    // Tube Launcher: join a friend's voice room (the copied link), in the app.
-                    button(
-                        &mut ui,
-                        &mut self.targets,
-                        [hx + 276.0, card_y + 138.0, 150.0, 28.0],
-                        "Join Room",
-                        Action::OpenLink(4),
-                        false,
-                    );
                 }
 
                 // Shortcut tiles under the card.
@@ -1691,16 +1673,12 @@ impl Launcher {
                             false,
                         );
                     }
-                    // Links: YouTube, Discord, GitHub and a new voice room.
+                    // Links: YouTube, Discord and GitHub.
                     let links_y = tiles_y + tile_h + 8.0;
                     if links_y + 34.0 < h - 44.0 {
-                        let links: [(&str, u8); 4] = [
-                            ("YouTube", 0),
-                            ("Discord", 1),
-                            ("GitHub", 2),
-                            ("Create Voice Room", 3),
-                        ];
-                        let lw = (content_w - 3.0 * 8.0) / 4.0;
+                        let links: [(&str, u8); 3] =
+                            [("YouTube", 0), ("Discord", 1), ("GitHub", 2)];
+                        let lw = (content_w - 2.0 * 8.0) / 3.0;
                         for (i, (name, n)) in links.into_iter().enumerate() {
                             button(
                                 &mut ui,
@@ -6584,44 +6562,6 @@ impl Launcher {
             Some(Action::VideoOptimize) => {
                 let game = self.catalog.config.game_home(&self.home);
                 self.catalog.status = tube_video::optimize(&game);
-            }
-            Some(Action::OpenLink(4)) => {
-                // Join Room: a room link (or just its name) copied from a friend, opened in the app.
-                let pasted = crate::ha_launcher::platform::clipboard_get().unwrap_or_default();
-                let room: String = pasted
-                    .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-                    .find(|word| word.starts_with("TubeVoice-"))
-                    .unwrap_or("")
-                    .to_owned();
-                self.catalog.status = if room.is_empty() {
-                    "Copy the room link first, then press Join Room.".to_owned()
-                } else if crate::ha_launcher::platform::open_url(&format!("tubevoice://{room}")) {
-                    format!("Joining {room}...")
-                } else {
-                    format!("Could not open the room: https://meet.jit.si/{room}")
-                };
-            }
-            Some(Action::OpenLink(3)) => {
-                // Create Voice Room: a new Jitsi room with a random name. The link is copied
-                // so it can be sent to friends, and the room opens in the browser.
-                let nanos = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_nanos())
-                    .unwrap_or(0);
-                let mut seed = nanos ^ ((std::process::id() as u128) << 64);
-                let mut code = String::new();
-                for _ in 0..8 {
-                    let letters = b"abcdefghjkmnpqrstuvwxyz23456789";
-                    code.push(char::from(letters[(seed % letters.len() as u128) as usize]));
-                    seed /= letters.len() as u128;
-                }
-                let url = format!("https://meet.jit.si/TubeVoice-{code}");
-                crate::ha_launcher::platform::clipboard_set(&url);
-                self.catalog.status = if crate::ha_launcher::platform::open_url(&format!("tubevoice://TubeVoice-{code}")) || crate::ha_launcher::platform::open_url(&url) {
-                    format!("Voice room opened. Link copied, send it to your friends: {url}")
-                } else {
-                    format!("Link copied, open it in a browser: {url}")
-                };
             }
             Some(Action::OpenLink(n)) => {
                 let url = match n {

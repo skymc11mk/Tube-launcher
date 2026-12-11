@@ -121,28 +121,6 @@
             <meta-data android:name="android.app.func_name" android:value="starling_on_create" />
 
         </activity>
-        <!-- Tube Launcher: the voice room, shown inside the app (VoiceActivity). -->
-        <activity
-            android:name="io.github.juanluci.starling.VoiceActivity"
-            android:exported="true"
-            android:process=":voice"
-            android:launchMode="singleTask"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
-            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="tubevoice" />
-            </intent-filter>
-            <!-- A room link tapped in a chat: Android offers Tube Launcher beside the browser. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="meet.jit.si" android:pathPrefix="/TubeVoice-" />
-            </intent-filter>
-        </activity>
         <activity android:name="io.github.juanluci.starling.DiagnosticsActivity"
             android:exported="true" android:process=":diagnostics"
             android:theme="@style/Starling.Game" android:hardwareAccelerated="false" />
